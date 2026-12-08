@@ -74,6 +74,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: rotate(-12deg); }
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; }
+  .actions .asking, .actions .asking:hover:enabled { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
@@ -308,20 +309,43 @@ $('guessForm').onsubmit = (e) => {
   $('message').textContent = '';
   if (word) submit(word, STREAMER);
 };
-$('giveUp').onclick = async () => {
+// 버튼을 한 번 누르면 버튼 글자로 되묻고, 다시 누르면 실행한다. 4초가 지나거나 다른 곳을 누르면 취소된다.
+function askOnButton(button, question, needsAsk, action) {
+  const label = button.textContent;
+  let askedAt = 0;
+  let timer;
+  const reset = () => {
+    clearTimeout(timer);
+    askedAt = 0;
+    button.textContent = label;
+    button.classList.remove('asking');
+  };
+  button.onclick = () => {
+    if (!askedAt && needsAsk()) {
+      askedAt = Date.now();
+      button.textContent = question;
+      button.classList.add('asking');
+      timer = setTimeout(reset, 4000);
+      return;
+    }
+    if (askedAt && Date.now() - askedAt < 400) return; // 실수로 두 번 누른 것은 무시
+    reset();
+    action().catch(showError);
+  };
+  button.onkeydown = (e) => { if (e.key === 'Escape') reset(); };
+  document.addEventListener('pointerdown', (e) => { if (askedAt && e.target !== button) reset(); });
+}
+
+askOnButton($('giveUp'), '정말 포기할까요?', () => true, async () => {
   const current = game;
-  if (!current || current.result || !confirm('포기하고 정답을 볼까요?')) return;
-  try {
-    const { answer } = await api('answer', { no: current.no });
-    if (game !== current || current.result) return;
-    current.result = { answer, nickname: null };
-    update();
-  } catch (e) { showError(e); }
-};
-$('newGame').onclick = () => {
-  if (game && !game.result && game.guesses.length && !confirm('진행 중인 게임을 끝내고 새로 시작할까요?')) return;
-  newGame().catch(showError);
-};
+  if (!current || current.result) return;
+  const { answer } = await api('answer', { no: current.no });
+  if (game !== current || current.result) return;
+  current.result = { answer, nickname: null };
+  update();
+});
+// 진행 중인 추측이 있을 때만 되묻는다
+askOnButton($('newGame'), '새로 시작할까요?', () => game && !game.result && game.guesses.length > 0, newGame);
 
 // ── 치지직 채팅 (읽기 전용) ──
 const CMD = { PING: 0, PONG: 10000, CONNECT: 100, CONNECTED: 10100, CHAT: 93101 };
