@@ -85,9 +85,9 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   .actions #hint { width: 72px; }
   .actions #modeButton { width: 127px; margin-left: auto; }
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
-  .actions .asking, .actions .asking:hover:enabled { border-color: var(--ask); background: var(--ask); font-weight: 700; }
-  #giveUp { --ask: #f2994a; }
-  #newGame { --ask: #8cc4e4; }
+  .actions .asking, .actions .asking:hover:enabled { border-color: var(--ask); background: var(--ask); color: var(--ask-text); font-weight: 700; }
+  #giveUp { --ask: #b86b35; --ask-text: #fff; }
+  #newGame { --ask: #5c4033; --ask-text: #f7f3e8; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
