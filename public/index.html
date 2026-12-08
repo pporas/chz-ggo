@@ -81,8 +81,10 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   #modeButton { margin-left: auto; }
+  #hint { min-width: 114px; }
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
   .actions .asking, .actions .asking:hover:enabled { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
+  .actions .asking { padding-inline: 0; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
@@ -114,7 +116,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #setup .hint.bad { color: var(--red); }
   #setup button { align-self: flex-start; padding: 9px 24px; background: var(--button); color: #f6f0e2; font-weight: 700; }
   #setup button:hover:enabled { filter: brightness(1.25); background: var(--button); }
-  /* 정답 칸: 비밀번호 칸은 한글 입력이 막히므로, 일반 입력칸을 투명하게 깔고 글자 수와 상관없이 *****로 보여 준다 */
+  /* 정답 칸: 비밀번호 칸은 한글 입력이 막히므로, 일반 입력칸을 투명하게 깔고 글자마다 *로 바꿔 보여 준다 */
   #secret { position: absolute; inset: 0; opacity: 0; cursor: text; }
   #secretCover { display: flex; align-items: center; height: 100%; color: #857863; font-size: 22px; pointer-events: none; }
   .censor { position: relative; top: .16em; color: var(--ink); font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: .12em; }
@@ -329,8 +331,8 @@ function update() {
 
 const rankText = (g) => (g.correct ? '정답!' : g.rank ? `${g.rank}위` : '1000위 밖');
 
-// 정답을 *로 가린다. 글자 수는 힌트이므로, 알려 주기 전에는 늘 5개로 보여 준다.
-const censored = (length = 5) => Object.assign(document.createElement('span'), { className: 'censor', textContent: '*'.repeat(length) });
+// 글자마다 *로 가린다
+const censored = (text) => Object.assign(document.createElement('span'), { className: 'censor', textContent: '*'.repeat([...text].length) });
 
 // AI가 추정한 점수라는 표시
 const aiTag = () => Object.assign(document.createElement('span'), { className: 'ai', textContent: 'AI', title: 'AI가 추정한 점수예요' });
@@ -387,12 +389,13 @@ function render() {
   $('guessForm').hidden = !!streamer;
   $('setup').hidden = !streamer || !!secret;
   $('stage').style.visibility = streamer && !secret ? 'hidden' : '';
-  $('giveUp').hidden = $('newGame').hidden = $('hint').hidden = !!streamer && !secret;
+  $('giveUp').hidden = $('newGame').hidden = !!streamer && !secret;
+  $('hint').hidden = !!streamer; // 스트리머 모드는 * 개수로 글자 수가 보인다
   $('modeButton').textContent = streamer ? '일반 모드' : '스트리머 모드';
   $('waiting').textContent = streamer ? '채팅에 !단어를 입력해 맞혀 보세요.' : '첫 낱말을 기다리고 있어요.';
   $('secretRow').hidden = !streamer || !secret;
   if (secret) {
-    $('secretShown').replaceChildren(game.result ? secret : censored(game.hint));
+    $('secretShown').replaceChildren(game.result ? secret : censored(secret));
   }
   renderLatest();
   const sorted = [...game.guesses].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_ROWS);
@@ -430,11 +433,13 @@ function askOnButton(button, texts, needsAsk, action) {
     askedAt = 0;
     button.textContent = texts()[0];
     button.classList.remove('asking');
+    button.style.width = '';
   };
   button.refresh = () => { if (!askedAt) button.textContent = texts()[0]; };
   button.onclick = () => {
     if (!askedAt && needsAsk()) {
       askedAt = Date.now();
+      button.style.width = `${button.getBoundingClientRect().width}px`; // 글자가 바뀌어도 옆 버튼이 밀리지 않게
       button.textContent = texts()[1];
       button.classList.add('asking');
       timer = setTimeout(reset, 4000);
@@ -444,16 +449,17 @@ function askOnButton(button, texts, needsAsk, action) {
     reset();
     action().catch(showError);
   };
+  button.onblur = () => { if (askedAt) reset(); }; // 다른 버튼으로 옮겨 가면 원래대로
   button.onkeydown = (e) => { if (e.key === 'Escape') reset(); };
   document.addEventListener('pointerdown', (e) => { if (askedAt && e.target !== button) reset(); });
 }
 
-// 힌트: 정답의 글자 수를 알려 준다. 새 게임을 시작할 때까지 버튼 자리에 남는다.
+// 일반 모드의 힌트: 정답의 글자 수를 알려 준다. 새 게임을 시작할 때까지 버튼 자리에 남는다.
 $('hint').onclick = async () => {
   const current = game;
   $('hint').disabled = true;
   try {
-    const length = current.streamer ? current.secret.length : (await api('hint', { no: current.no })).length;
+    const { length } = await api('hint', { no: current.no });
     if (game !== current) return;
     current.hint = length;
     update();
@@ -463,7 +469,7 @@ $('hint').onclick = async () => {
   }
 };
 
-askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말 공개할까요?'] : ['포기하기', '정말 포기할까요?']), () => true, async () => {
+askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말요?'] : ['포기하기', '정말요?']), () => true, async () => {
   const current = game;
   if (!current || current.result) return;
   const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
@@ -474,7 +480,7 @@ askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말 공�
 // 진행 중인 추측이 있을 때만 되묻는다
 askOnButton(
   $('newGame'),
-  () => (game?.streamer ? ['새 문제', '새로 낼까요?'] : ['새 게임', '새로 시작할까요?']),
+  () => (game?.streamer ? ['새 문제', '정말요?'] : ['새 게임', '정말요?']),
   () => game && !game.result && game.guesses.length > 0,
   async () => (game?.streamer ? openSetup() : newGame())
 );
@@ -583,7 +589,7 @@ const isEnglish = (text) => /[a-z]/i.test(text);
 
 function showSecretCover() {
   const { value } = $('secret');
-  $('secretCover').replaceChildren(value ? censored() : '입력하면 *로 가려져요');
+  $('secretCover').replaceChildren(value ? censored(value) : '입력하면 *로 가려져요');
   if (isEnglish(value)) setHint('secretHint', '영어가 섞여 있어요. 지우고 한/영 키를 눌러 주세요.', 'bad');
   else setHint('secretHint', value ? '입력한 내용을 가렸어요.' : '');
 }
