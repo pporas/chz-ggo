@@ -85,9 +85,9 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   .actions #hint { width: 72px; }
   .actions #modeButton { width: 127px; margin-left: auto; }
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
-  .actions .asking, .actions .asking:hover:enabled { border-color: var(--ask); background: var(--ask); color: var(--ask-text); font-weight: 700; }
-  #giveUp { --ask: #b86b35; --ask-text: #fff; }
-  #newGame { --ask: #5c4033; --ask-text: #f7f3e8; }
+  .actions .asking, .actions .asking:hover:enabled { border-color: var(--ask); background: var(--ask); }
+  #giveUp { --ask: #f4b6ac; }
+  #newGame { --ask: #b9dfae; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
@@ -440,22 +440,19 @@ $('guessForm').onsubmit = (e) => {
   $('message').textContent = '';
   if (word) submit(word, STREAMER);
 };
-// 버튼을 한 번 누르면 버튼 글자로 되묻고, 다시 누르면 실행한다. 4초가 지나거나 다른 곳을 누르면 취소된다.
-// texts()는 [평소 글자, 되묻는 글자]를 돌려준다.
-function askOnButton(button, texts, needsAsk, action) {
+// 버튼을 한 번 누르면 색이 바뀌고, 다시 누르면 실행한다. 4초가 지나거나 다른 곳을 누르면 취소된다.
+function askOnButton(button, label, needsAsk, action) {
   let askedAt = 0;
   let timer;
   const reset = () => {
     clearTimeout(timer);
     askedAt = 0;
-    button.textContent = texts()[0];
     button.classList.remove('asking');
   };
-  button.refresh = () => { if (!askedAt) button.textContent = texts()[0]; };
+  button.refresh = () => { button.textContent = label(); };
   button.onclick = () => {
     if (!askedAt && needsAsk()) {
       askedAt = Date.now();
-      button.textContent = texts()[1];
       button.classList.add('asking');
       timer = setTimeout(reset, 4000);
       return;
@@ -484,7 +481,7 @@ $('hint').onclick = async () => {
   }
 };
 
-askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '공개할까요?'] : ['포기하기', '포기할까요?']), () => true, async () => {
+askOnButton($('giveUp'), () => (game?.streamer ? '정답 공개' : '포기하기'), () => true, async () => {
   const current = game;
   if (!current || current.result) return;
   const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
@@ -493,7 +490,7 @@ askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '공개할까
   update();
 });
 // 게임이 끝난 뒤에는 묻지 않고 바로 시작한다
-askOnButton($('newGame'), () => (game?.streamer ? ['새 문제', '바꿀까요?'] : ['새 게임', '시작할까요?']), () => game && !game.result, async () => {
+askOnButton($('newGame'), () => (game?.streamer ? '새 문제' : '새 게임'), () => game && !game.result, async () => {
   $('newGame').disabled = true; // 두 번 눌러도 한 번만 시작한다
   try {
     if (game?.streamer) openSetup();
