@@ -1,5 +1,5 @@
 // data/의 원본을 서버가 바로 쓸 수 있는 작은 파일로 나눈다.
-//  - src/words.json: 단어 목록과 정답 후보(단어 번호)
+//  - public/data/words.json: 단어 목록과 정답 후보(단어 번호)
 //  - public/data/v/N.bin: 단어 벡터 (int16, 파일당 VECTORS_PER_FILE개)
 //  - public/data/t/N.bin: 정답별로 가장 가까운 단어 1,000개의 번호 (uint16, 파일당 TOPS_PER_FILE개)
 // Cloudflare Workers는 요청당 CPU 시간이 짧아서 순위를 여기서 미리 계산해 둔다.
@@ -43,5 +43,5 @@ answerIds.forEach((answer, n) => {
   if ((n + 1) % 500 === 0) console.log(`  순위 계산 ${n + 1} / ${answers.length}`);
 });
 writeChunks('t', tops, TOPS_PER_FILE * TOP);
-writeFileSync(new URL('src/words.json', root), JSON.stringify({ words, answers: answerIds }));
-console.log('완료: src/words.json, public/data/');
+writeFileSync(new URL('words.json', out), JSON.stringify({ words, answers: answerIds }));
+console.log('완료: public/data/');

@@ -14,7 +14,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
 }
 </script>
 <style>
-  :root { --ink: #2e2820; --soft: #6b5f4d; --line: #d3c6ab; --paper: #fbf6ea; --mark: #f3dc9a; --cover: #5a3820; --red: #a3271c; --row: 36px; }
+  :root { --ink: #2e2820; --soft: #6b5f4d; --line: #d3c6ab; --paper: #fbf6ea; --mark: #f3dc9a; --cover: #5a3820; --edge: #6b4527; --spine: #3b2312; --tab: #8a6240; --button: #2e2820; --red: #a3271c; --row: 36px; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { display: flex; flex-direction: column; height: 100vh; min-height: 700px; margin: 0; padding: 14px 52px 30px 36px; color: var(--ink);
@@ -36,7 +36,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
 
   /* 갈색 표지 위에 펼쳐 놓은 사전 */
   .book { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; width: 100%; max-width: 1240px; max-height: 860px; margin: 0 auto; padding: 12px 14px 16px;
-    border-radius: 10px; background: linear-gradient(90deg, #6b4527, var(--cover) 4%, var(--cover) 48%, #3b2312 50%, var(--cover) 52%, var(--cover) 96%, #6b4527); box-shadow: 0 18px 40px #3b231259; }
+    border-radius: 10px; background: linear-gradient(90deg, var(--edge), var(--cover) 4%, var(--cover) 48%, var(--spine) 50%, var(--cover) 52%, var(--cover) 96%, var(--edge)); box-shadow: 0 18px 40px #3b231259; }
   .page { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 22px 44px 16px; background-color: var(--paper); }
   /* 안쪽은 책등 그늘, 바깥쪽은 겹겹이 쌓인 종이 */
   .left { border-radius: 4px 0 0 4px; background-image: linear-gradient(270deg, #5a382052, #5a382014 5%, transparent 14%); box-shadow: -2px 1px 0 #e6dac0, -3px 2px 0 #b9a684, -5px 3px 0 #e6dac0, -6px 4px 0 #b9a684; }
@@ -50,7 +50,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   .field:focus-within { border-color: var(--red); }
   .field input { flex: 1; min-width: 0; height: 54px; padding: 0 2px; border: 0; outline: 0; background: transparent; font-size: 24px; font-weight: 700; }
   .field input::placeholder { color: #857863; font-weight: 400; }
-  .field button { height: 42px; margin-bottom: 7px; padding: 0 20px; background: var(--ink); color: #f6f0e2; font-weight: 700; }
+  .field button { height: 42px; margin-bottom: 7px; padding: 0 20px; background: var(--button); color: #f6f0e2; font-weight: 700; }
   .field button:hover:enabled { background: #4a4032; }
   #message { min-height: 28px; padding-top: 4px; font-size: 14px; color: var(--red); }
 
@@ -73,7 +73,8 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #latest.win::after { content: "정답"; position: absolute; top: -14px; right: 0; display: grid; place-items: center; width: 104px; height: 104px; border: 5px double var(--red); border-radius: 50%;
     background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: rotate(-12deg); }
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
-  .actions { display: flex; gap: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #modeButton { margin-left: auto; }
   .actions .asking, .actions .asking:hover:enabled { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
   .left .folio { margin-top: 0; }
 
@@ -91,9 +92,30 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   tr.now td { background-color: #efe4ca; }
   .empty { padding: 40px 0; color: var(--soft); text-align: center; }
 
+  /* 스트리머 모드: 같은 사전을 짙은 초록 표지로 바꾼다 */
+  body.streamer { --cover: #1f4238; --edge: #2c5749; --spine: #10261f; --tab: #4b7365; --button: #1f4238; --mark: #cfe3c4; }
+  .streamer h1::after { content: "스트리머 모드"; margin-left: 12px; padding: 3px 10px; border-radius: 3px; background: var(--cover); color: #f6f0e2; font-size: 15px; letter-spacing: 0; vertical-align: middle; }
+  #setup { display: flex; flex-direction: column; margin-top: 18px; }
+  #setup label { font-weight: 700; }
+  #setup .line { position: relative; height: 50px; border-bottom: 2px solid var(--ink); }
+  #setup .line:focus-within { border-color: var(--red); }
+  #setup input { width: 100%; height: 100%; padding: 0 2px; border: 0; outline: 0; background: transparent; font-size: 22px; font-weight: 700; }
+  #setup input::placeholder { color: #857863; font-weight: 400; }
+  #setup .hint { min-height: 24px; margin: 4px 0 16px; color: var(--soft); font-size: 14px; }
+  #setup .hint.ok { color: #2d6b45; }
+  #setup .hint.bad { color: var(--red); }
+  #setup button { align-self: flex-start; padding: 9px 24px; background: var(--button); color: #f6f0e2; font-weight: 700; }
+  #setup button:hover:enabled { filter: brightness(1.25); background: var(--button); }
+  /* 정답 칸: 비밀번호 칸은 한글 입력이 막히므로, 일반 입력칸을 투명하게 깔고 길이가 늘 같은 가림막만 보여 준다 */
+  #secret { position: absolute; inset: 0; opacity: 0; cursor: text; }
+  #secretCover { display: flex; align-items: center; height: 100%; color: #857863; font-size: 22px; pointer-events: none; }
+  .censor { display: inline-block; width: 170px; height: 28px; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--ink) 0 8px, #4a4032 8px 16px); vertical-align: middle; }
+  #secretRow { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 12px; border-bottom: 2px solid var(--ink); font-size: 24px; font-weight: 800; }
+  #secretRow small { color: var(--soft); font-size: 15px; font-weight: 400; }
+
   /* 사전 옆면의 자음 색인. 방금 추측한 낱말의 첫 자음이 튀어나온다 */
   #tabs { position: absolute; top: 40px; bottom: 40px; left: 100%; display: flex; flex-direction: column; gap: 3px; width: 34px; }
-  #tabs span { flex: 1; display: grid; place-items: center; width: 24px; border-radius: 0 5px 5px 0; background: #8a6240; color: #fbf6ea; font-size: 13px; font-weight: 700; transition: width .2s; }
+  #tabs span { flex: 1; display: grid; place-items: center; width: 24px; border-radius: 0 5px 5px 0; background: var(--tab); color: #fbf6ea; font-size: 13px; font-weight: 700; transition: width .2s; }
   #tabs .on { width: 34px; background: var(--red); }
 
   @media (max-width: 900px) {
@@ -105,6 +127,8 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     h1 { margin-top: 12px; font-size: 34px; }
     .field input { font-size: 20px; }
     .stage { min-height: 210px; }
+    .streamer h1::after { font-size: 13px; }
+    .actions button { padding: 7px 12px; }
     #latest .word { margin-bottom: 12px; font-size: min(72px, calc((100cqw - var(--stamp, 0px)) / var(--len, 2))); }
     #latest dl div { padding: 8px 12px; }
     #latest dd { font-size: 18px; }
@@ -134,8 +158,21 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
       <input id="word" aria-label="추측할 단어" placeholder="단어를 입력하세요" autocomplete="off">
       <button>추측하기</button>
     </form>
+    <form id="setup" hidden autocomplete="off">
+      <label for="imeTest">한영 확인</label>
+      <div class="line"><input id="imeTest" lang="ko" placeholder="아무 글자나 쳐 보세요" autocomplete="off" spellcheck="false"></div>
+      <p class="hint" id="imeHint" role="status"></p>
+      <label for="secret">정답 단어</label>
+      <div class="line">
+        <div id="secretCover" aria-hidden="true"></div>
+        <input id="secret" lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <p class="hint" id="secretHint" role="status"></p>
+      <button id="setSecret">문제 내기</button>
+    </form>
+    <div id="secretRow" hidden><small>정답</small><span id="secretShown"></span></div>
     <p id="message" role="alert"></p>
-    <div class="stage">
+    <div class="stage" id="stage">
       <p id="waiting">첫 낱말을 기다리고 있어요.</p>
       <div id="latest" role="status" hidden>
         <p class="nth"></p>
@@ -151,6 +188,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     <div class="actions">
       <button id="giveUp">포기하기</button>
       <button id="newGame">새 게임</button>
+      <button id="modeButton">스트리머 모드</button>
     </div>
     <p class="folio" id="folioLeft" aria-hidden="true"></p>
   </section>
@@ -187,25 +225,38 @@ async function api(path, params = {}) {
 }
 
 // ── 게임 ──
-let game = null;       // { no, id, guesses: [], latest, result }
+// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, ... }. 공통: guesses, latest, result
+let game = null;
 let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
 let renderQueued = false;
 
 function startGame(next) {
+  if (game) persist(); // 모드를 바꿔도 하던 게임은 남긴다
   game = next;
+  save('mode', game.streamer ? 'streamer' : 'normal');
   $('scroll').scrollTop = 0;
   seen = new Set(game.guesses.map((g) => g.word));
   $('message').textContent = '';
   update();
 }
 
+const persist = () => save(game.streamer ? 'streamerGame' : 'game', game);
+
 async function newGame() {
   startGame({ ...(await api('new')), guesses: [], latest: null, result: null });
 }
 
+// 저장된 일반 게임을 잇는다. 같은 번호라도 정답이 달라졌으면 (키나 단어 데이터 변경) 새로 시작한다.
+async function resumeGame() {
+  const saved = load('game');
+  const info = saved && (await api('game', { no: saved.no }).catch(() => null));
+  if (info && info.id === saved.id) startGame(saved);
+  else await newGame();
+}
+
 async function submit(word, nickname) {
   const current = game;
-  if (!current || current.result) return;
+  if (!current || current.result || (current.streamer && !current.secret)) return;
   const manual = nickname === STREAMER;
   if (seen.has(word)) {
     const old = current.guesses.find((g) => g.word === word);
@@ -216,7 +267,7 @@ async function submit(word, nickname) {
   seen.add(word);
   let r;
   try {
-    r = await api('guess', { no: current.no, word });
+    r = current.streamer ? await guessLocally(current.secret, word) : await api('guess', { no: current.no, word });
   } catch (e) {
     if (game === current) seen.delete(word);
     if (manual) $('message').textContent = e.message;
@@ -238,7 +289,7 @@ async function submit(word, nickname) {
 function update() {
   if (renderQueued) return;
   renderQueued = true;
-  setTimeout(() => { renderQueued = false; save('game', game); render(); }, 50);
+  setTimeout(() => { renderQueued = false; persist(); render(); }, 50);
 }
 
 const rankText = (g) => (g.correct ? '정답!' : g.rank ? `${g.rank}위` : '1000위 밖');
@@ -285,9 +336,22 @@ function renderLatest() {
 }
 
 function render() {
-  $('gameNo').textContent = `${game.no}번째 문제`;
-  $('folioLeft').textContent = game.no * 2;
-  $('folioRight').textContent = game.no * 2 + 1;
+  const { streamer, secret } = game;
+  document.body.classList.toggle('streamer', !!streamer);
+  $('gameNo').textContent = streamer ? '스트리머가 낸 문제' : `${game.no}번째 문제`;
+  $('folioLeft').textContent = streamer ? '' : game.no * 2;
+  $('folioRight').textContent = streamer ? '' : game.no * 2 + 1;
+  $('guessForm').hidden = !!streamer;
+  $('setup').hidden = !streamer || !!secret;
+  $('stage').style.visibility = streamer && !secret ? 'hidden' : '';
+  $('giveUp').hidden = $('newGame').hidden = !!streamer && !secret;
+  $('modeButton').textContent = streamer ? '일반 모드' : '스트리머 모드';
+  $('waiting').textContent = streamer ? '채팅에 !단어를 입력해 맞혀 보세요.' : '첫 낱말을 기다리고 있어요.';
+  $('secretRow').hidden = !streamer || !secret;
+  if (secret) {
+    const censor = Object.assign(document.createElement('span'), { className: 'censor' });
+    $('secretShown').replaceChildren(game.result ? secret : censor);
+  }
   renderLatest();
   const sorted = [...game.guesses].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_ROWS);
   $('list').replaceChildren(...sorted.map(row));
@@ -295,9 +359,11 @@ function render() {
   $('count').textContent = `추측 ${game.guesses.length}개`;
   const { result } = game;
   // 누군가 맞혔을 때는 위의 표제어 자리에 함께 나오므로, 포기했을 때만 따로 알려 준다
-  $('result').hidden = !result || !!result.nickname;
+  $('result').hidden = !result || !!result.nickname || !!streamer;
   $('result').textContent = result ? `정답은 '${result.answer}'이었어요.` : '';
   $('giveUp').disabled = !!result;
+  $('giveUp').refresh();
+  $('newGame').refresh();
 }
 
 const showError = (e) => { $('message').textContent = e.message; };
@@ -310,20 +376,21 @@ $('guessForm').onsubmit = (e) => {
   if (word) submit(word, STREAMER);
 };
 // 버튼을 한 번 누르면 버튼 글자로 되묻고, 다시 누르면 실행한다. 4초가 지나거나 다른 곳을 누르면 취소된다.
-function askOnButton(button, question, needsAsk, action) {
-  const label = button.textContent;
+// texts()는 [평소 글자, 되묻는 글자]를 돌려준다.
+function askOnButton(button, texts, needsAsk, action) {
   let askedAt = 0;
   let timer;
   const reset = () => {
     clearTimeout(timer);
     askedAt = 0;
-    button.textContent = label;
+    button.textContent = texts()[0];
     button.classList.remove('asking');
   };
+  button.refresh = () => { if (!askedAt) button.textContent = texts()[0]; };
   button.onclick = () => {
     if (!askedAt && needsAsk()) {
       askedAt = Date.now();
-      button.textContent = question;
+      button.textContent = texts()[1];
       button.classList.add('asking');
       timer = setTimeout(reset, 4000);
       return;
@@ -336,16 +403,161 @@ function askOnButton(button, question, needsAsk, action) {
   document.addEventListener('pointerdown', (e) => { if (askedAt && e.target !== button) reset(); });
 }
 
-askOnButton($('giveUp'), '정말 포기할까요?', () => true, async () => {
+askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말 공개할까요?'] : ['포기하기', '정말 포기할까요?']), () => true, async () => {
   const current = game;
   if (!current || current.result) return;
-  const { answer } = await api('answer', { no: current.no });
+  const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
   if (game !== current || current.result) return;
   current.result = { answer, nickname: null };
   update();
 });
 // 진행 중인 추측이 있을 때만 되묻는다
-askOnButton($('newGame'), '새로 시작할까요?', () => game && !game.result && game.guesses.length > 0, newGame);
+askOnButton(
+  $('newGame'),
+  () => (game?.streamer ? ['새 문제', '새로 낼까요?'] : ['새 게임', '새로 시작할까요?']),
+  () => game && !game.result && game.guesses.length > 0,
+  async () => (game?.streamer ? openSetup() : newGame())
+);
+
+// ── 스트리머 모드: 스트리머가 정한 정답을 시청자가 맞힌다 ──
+// 정답이 서버로 나가지 않도록 단어 벡터를 받아 와서 유사도와 순위를 브라우저에서 계산한다.
+const DIM = 300, SCALE = 32767, VECTORS_PER_FILE = 128, TOP = 1000; // src/format.js와 같은 값
+let lexicon = null; // 단어 데이터를 받는 중이거나 다 받은 Promise
+let lexiconProgress = 0;
+let ranking = null; // 지금 정답으로 계산한 결과
+
+async function fetchFile(path) {
+  const res = await fetch(`/data/${path}`);
+  if (!res.ok) throw new Error();
+  return res;
+}
+
+function loadLexicon() {
+  lexicon ??= (async () => {
+    const { words } = await (await fetchFile('words.json')).json();
+    const vectors = new Int16Array(words.length * DIM);
+    const total = Math.ceil(words.length / VECTORS_PER_FILE);
+    let next = 0, done = 0;
+    const worker = async () => {
+      while (next < total) {
+        const i = next++;
+        vectors.set(new Int16Array(await (await fetchFile(`v/${i}.bin`)).arrayBuffer()), i * VECTORS_PER_FILE * DIM);
+        lexiconProgress = Math.floor((++done / total) * 100);
+        showProgress();
+      }
+    };
+    await Promise.all(Array.from({ length: 12 }, worker));
+    return { words, vectors, indexOf: new Map(words.map((w, i) => [w, i])) };
+  })().catch(() => {
+    lexicon = null; // 다음에 다시 받는다
+    throw new Error('단어 데이터를 받지 못했어요. 다시 시도해 주세요.');
+  });
+  return lexicon;
+}
+
+async function guessLocally(secret, word) {
+  const { words, vectors, indexOf } = await loadLexicon();
+  const id = indexOf.get(word);
+  if (id === undefined) return { known: false };
+  if (word === secret) return { known: true, word, correct: true, similarity: 100, rank: null };
+  if (ranking?.secret !== secret) {
+    const answer = indexOf.get(secret);
+    const a = vectors.subarray(answer * DIM, (answer + 1) * DIM);
+    const sims = new Float64Array(words.length);
+    for (let i = 0, v = 0; i < words.length; i++) {
+      let dot = 0;
+      for (let d = 0; d < DIM; d++) dot += a[d] * vectors[v++];
+      sims[i] = dot / SCALE ** 2;
+    }
+    const near = [...sims.keys()].filter((i) => i !== answer).sort((x, y) => sims[y] - sims[x]).slice(0, TOP);
+    ranking = { secret, sims, ranks: new Map(near.map((i, n) => [i, n + 1])) };
+  }
+  return { known: true, word, correct: false, similarity: Math.round(ranking.sims[id] * 10000) / 100, rank: ranking.ranks.get(id) ?? null };
+}
+
+function setHint(id, text, kind = '') {
+  $(id).textContent = text;
+  $(id).className = `hint ${kind}`;
+}
+
+const isEnglish = (text) => /[a-z]/i.test(text);
+
+function showSecretCover() {
+  const { value } = $('secret');
+  $('secretCover').replaceChildren(value ? Object.assign(document.createElement('span'), { className: 'censor' }) : '입력해도 보이지 않아요');
+  if (isEnglish(value)) setHint('secretHint', '영어가 섞여 있어요. 지우고 한/영 키를 눌러 주세요.', 'bad');
+  else setHint('secretHint', value ? '입력한 내용을 가렸어요.' : '');
+}
+
+function showImeHint() {
+  const last = $('imeTest').value.trim().slice(-1);
+  if (!last) setHint('imeHint', '여기에 친 글자는 방송에 보여요. 정답은 아래 칸에 쳐 주세요.');
+  else if (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(last)) setHint('imeHint', '한글 입력 상태예요.', 'ok');
+  else if (isEnglish(last)) setHint('imeHint', '영어 입력 상태예요. 한/영 키를 눌러 주세요.', 'bad');
+  else setHint('imeHint', '글자를 쳐 보세요.');
+}
+
+let settingSecret = false;
+function showProgress() {
+  $('setSecret').disabled = settingSecret;
+  $('setSecret').textContent = settingSecret ? `단어 데이터 받는 중 ${lexiconProgress}%` : '문제 내기';
+}
+
+function openSetup() {
+  $('imeTest').value = $('secret').value = '';
+  showImeHint();
+  showSecretCover();
+  startGame({ streamer: true, secret: null, guesses: [], latest: null, result: null });
+  loadLexicon().catch(showError);
+}
+
+$('imeTest').oninput = showImeHint;
+$('secret').oninput = showSecretCover;
+$('setup').onsubmit = async (e) => {
+  e.preventDefault();
+  const current = game;
+  const word = $('secret').value.trim().normalize('NFC');
+  if (settingSecret) return;
+  if (!word) return setHint('secretHint', '정답 단어를 입력해 주세요.', 'bad');
+  $('message').textContent = '';
+  settingSecret = true;
+  showProgress();
+  try {
+    const { indexOf } = await loadLexicon();
+    if (game !== current) return;
+    $('secret').value = '';
+    showSecretCover();
+    if (!indexOf.has(word)) {
+      const reason = isEnglish(word) ? '영어로 입력됐어요. 한/영 키를 누르고' : '단어장에 없는 단어예요.';
+      setHint('secretHint', `${reason} 다시 입력해 주세요.`, 'bad');
+      $('secret').focus();
+      return;
+    }
+    $('imeTest').value = '';
+    startGame({ ...current, secret: word });
+  } catch (err) {
+    showError(err);
+  } finally {
+    settingSecret = false;
+    showProgress();
+  }
+};
+
+function resumeStreamerGame() {
+  const saved = load('streamerGame');
+  if (!saved?.secret) return openSetup();
+  startGame(saved);
+  loadLexicon().catch(showError);
+}
+
+$('modeButton').onclick = async () => {
+  $('modeButton').disabled = true;
+  try {
+    if (game?.streamer) await resumeGame();
+    else resumeStreamerGame();
+  } catch (e) { showError(e); }
+  $('modeButton').disabled = false;
+};
 
 // ── 치지직 채팅 (읽기 전용) ──
 const CMD = { PING: 0, PONG: 10000, CONNECT: 100, CONNECTED: 10100, CHAT: 93101 };
@@ -421,14 +633,9 @@ $('logout').onclick = async () => {
 
 // ── 시작: 새로고침해도 하던 게임을 이어 간다 ──
 (async () => {
-  const saved = load('game');
   try {
-    if (saved) {
-      // 단어 데이터를 다시 만들면 같은 번호라도 정답이 달라지므로 확인하고 잇는다
-      const info = await api('game', { no: saved.no }).catch(() => null);
-      if (info && info.id === saved.id) startGame(saved);
-    }
-    if (!game) await newGame();
+    if (load('mode') === 'streamer') resumeStreamerGame();
+    else await resumeGame();
   } catch (e) { showError(e); }
   try {
     const { user } = await api('me');

@@ -10,7 +10,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.bin': 'application/octet-stream' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.json': 'application/json' };
 const PAGES = { '/': '/index.html', '/login': '/login.html' };
 
 // Cloudflare의 정적 파일 기능처럼 public 폴더를 내준다

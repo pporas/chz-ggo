@@ -2,7 +2,7 @@
 import { createHmac } from 'node:crypto';
 import { UserError } from './error.js';
 import { DIM, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from './format.js';
-import data from './words.json' with { type: 'json' };
+import data from '../public/data/words.json' with { type: 'json' };
 
 const { words, answers } = data;
 const indexOf = new Map(words.map((w, i) => [w, i]));

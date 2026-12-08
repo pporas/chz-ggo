@@ -23,6 +23,15 @@ npm start      # http://localhost:3000
 
 `CHZZK_REDIRECT_URI`는 등록한 URL과 똑같아야 합니다. 주소를 새로 열면 항상 로그인 페이지부터 시작하고, 로그인한 탭에서는 새로고침해도 유지됩니다(최대 하루). 치지직 토큰은 저장하지 않습니다. Client Secret을 바꾸면 모두 다시 로그인해야 합니다.
 
+## 스트리머 모드
+스트리머가 정답을 정하고 시청자가 채팅으로 맞히는 모드입니다. **스트리머 모드** 버튼으로 켜고 끕니다.
+
+1. **한영 확인** 칸에 아무 글자나 쳐서 한글 입력 상태인지 봅니다. 이 칸은 방송에 보입니다.
+2. **정답 단어** 칸에 정답을 칩니다. 글자와 글자 수가 모두 가려집니다.
+3. **문제 내기**를 누르면 시청자의 `!단어` 채팅을 받습니다.
+
+정답은 서버로 보내지 않습니다. 단어 벡터(약 21MB)를 브라우저가 받아 유사도와 순위를 직접 계산합니다.
+
 ## Cloudflare Workers에 배포
 1. 치지직 개발자 센터의 로그인 리디렉션 URL을 `https://<워커 주소>/callback`으로 등록합니다.
 2. Cloudflare 대시보드에서 워커의 **Settings > Variables and Secrets**에 `CHZZK_CLIENT_ID`와 `CHZZK_CLIENT_SECRET`을 Secret으로 추가합니다. Build 쪽 변수가 아닙니다.
@@ -40,7 +49,7 @@ npm start      # http://localhost:3000
 - `server.js` / `worker.js`: 로컬(Node.js)용 / Cloudflare Workers용 시작 파일
 - `src/app.js`: 주소별 처리와 로그인, `src/chzzk.js`: 치지직 API, `src/game.js`: 유사도와 순위
 - `public/index.html`, `public/login.html`: 게임 화면(채팅 수신 포함)과 로그인 페이지. 배경 원본은 `자료/`에 있습니다.
-- `public/data/`, `src/words.json`: 단어 벡터와 미리 계산한 순위
+- `public/data/`: 단어 목록, 단어 벡터와 미리 계산한 순위
 - `scripts/`: Wiktionary 단어 목록과 FastText 벡터로 단어 데이터를 만드는 스크립트
 
 게임 번호별 정답은 Client Secret으로 섞어서 정하므로, 키를 바꾸면 정답도 바뀝니다.
