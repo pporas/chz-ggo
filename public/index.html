@@ -120,7 +120,12 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #secret { position: absolute; inset: 0; opacity: 0; cursor: text; }
   #secretCover { display: flex; align-items: center; height: 100%; color: #857863; font-size: 22px; pointer-events: none; }
   .censor { position: relative; top: .16em; color: var(--ink); font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: .12em; }
-  .line:focus-within .censor { border-right: 2px solid var(--red); } /* 입력 위치 표시 */
+  /* 정답 칸을 누르면 '입력 중' 표시와 깜빡이는 커서를 보여 준다 (진짜 커서는 입력칸과 함께 투명하다) */
+  .typing { margin-left: 8px; padding: 1px 8px; border-radius: 3px; background: var(--red); color: #fff; font-size: 12px; visibility: hidden; }
+  #setup:has(#secret:focus) .typing { visibility: visible; }
+  .line:focus-within #secretCover::after { content: ""; width: 2px; height: 28px; background: var(--red); animation: blink 1s steps(1) infinite; }
+  .line:focus-within #secretCover:not(:has(.censor))::after { order: -1; margin-right: 6px; }
+  @keyframes blink { 50% { opacity: 0; } }
   #secretRow { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 12px; border-bottom: 2px solid var(--ink); font-size: 24px; font-weight: 800; }
   #secretRow small { color: var(--soft); font-size: 15px; font-weight: 400; }
 
@@ -151,7 +156,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     td:nth-child(2) { font-size: 16px; }
     th:nth-child(1) { width: 34px; } th:nth-child(3) { width: 56px; } th:nth-child(4) { width: 78px; }
   }
-  @media (prefers-reduced-motion: reduce) { #tabs span { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #tabs span { transition: none; } .line:focus-within #secretCover::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -171,10 +176,10 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
       <button>추측하기</button>
     </form>
     <form id="setup" hidden autocomplete="off">
-      <label for="imeTest">한영 확인</label>
-      <div class="line"><input id="imeTest" lang="ko" placeholder="아무 글자나 쳐 보세요" autocomplete="off" spellcheck="false"></div>
-      <p class="hint" id="imeHint" role="status"></p>
-      <label for="secret">정답 단어</label>
+      <label for="topic">주제</label>
+      <div class="line"><input id="topic" lang="ko" placeholder="주제를 적어 주세요" autocomplete="off" spellcheck="false"></div>
+      <p class="hint">주제는 방송에 보여요. 정답은 아래 칸에 쳐 주세요.</p>
+      <label for="secret">정답 단어<span class="typing" aria-hidden="true">입력 중</span></label>
       <div class="line">
         <div id="secretCover" aria-hidden="true"></div>
         <input id="secret" lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -593,16 +598,8 @@ const isEnglish = (text) => /[a-z]/i.test(text);
 function showSecretCover() {
   const { value } = $('secret');
   $('secretCover').replaceChildren(value ? censored(value) : '입력하면 *로 가려져요');
-  if (isEnglish(value)) setHint('secretHint', '영어가 섞여 있어요. 지우고 한/영 키를 눌러 주세요.', 'bad');
+  if (isEnglish(value)) setHint('secretHint', '영어로 적었어요. 지우고 한/영 키를 눌러 주세요.', 'bad');
   else setHint('secretHint', value ? '입력한 내용을 가렸어요.' : '');
-}
-
-function showImeHint() {
-  const last = $('imeTest').value.trim().slice(-1);
-  if (!last) setHint('imeHint', '여기에 친 글자는 방송에 보여요. 정답은 아래 칸에 쳐 주세요.');
-  else if (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(last)) setHint('imeHint', '한글 입력 상태예요.', 'ok');
-  else if (isEnglish(last)) setHint('imeHint', '영어 입력 상태예요. 한/영 키를 눌러 주세요.', 'bad');
-  else setHint('imeHint', '글자를 쳐 보세요.');
 }
 
 let settingSecret = false;
@@ -613,15 +610,13 @@ function showProgress() {
 }
 
 function openSetup() {
-  $('imeTest').value = $('secret').value = '';
+  $('topic').value = $('secret').value = '';
   pendingSecret = null;
-  showImeHint();
   showSecretCover();
   startGame({ streamer: true, secret: null, guesses: [], latest: null, result: null });
   loadLexicon().catch(showError);
 }
 
-$('imeTest').oninput = showImeHint;
 $('secret').oninput = showSecretCover;
 $('setup').onsubmit = async (e) => {
   e.preventDefault();
@@ -643,7 +638,7 @@ $('setup').onsubmit = async (e) => {
     };
     let secretNear;
     if (!indexOf.has(word)) {
-      if (isEnglish(word)) return retry('영어로 입력됐어요. 한/영 키를 누르고 다시 입력해 주세요.');
+      if (isEnglish(word)) return retry('영어로 적었어요. 한/영 키를 누르고 다시 입력해 주세요.');
       // 가려진 칸이라 오타를 알 수 없으므로, 사전에 없는 정답은 두 번 똑같이 입력해야 받는다
       if (pendingSecret?.word !== word) {
         pendingSecret = null;
@@ -659,7 +654,7 @@ $('setup').onsubmit = async (e) => {
       }
       secretNear = pendingSecret.near;
     }
-    $('imeTest').value = '';
+    $('topic').value = '';
     ranking = null;
     startGame({ ...current, secret: word, secretNear });
   } catch (err) {
