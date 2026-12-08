@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로그인 - 꼬맨틀 치지직 채팅 버전</title>
+<style>
+  * { box-sizing: border-box; }
+  body { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; color: #2e2820;
+    background: #ece4d2 url(/background.webp) center / cover no-repeat fixed;
+    font: 16px/1.7 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; word-break: keep-all; }
+  /* 지면의 빈자리에 인쇄된 사전 항목처럼 보이게 한다. 뒤쪽 번짐은 좁은 화면에서 글자가 겹칠 때를 위한 것 */
+  html { overflow-x: hidden; }
+  main { position: relative; width: 100%; max-width: 400px; padding: 26px 4px 28px; border-top: 3px solid #2e2820; border-bottom: 1px solid #2e2820; }
+  main::before { content: ""; position: absolute; inset: -50px; z-index: -1; background: #efe8d8; filter: blur(28px); opacity: .85; }
+  h1 { margin: 0; font-size: 52px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+  ol { margin: 14px 0 26px; padding-left: 1.3em; }
+  .example { color: #6b5f4d; white-space: nowrap; }
+  #error { margin: 0 0 14px; color: #a3271c; font-size: 14px; }
+  .login { display: block; padding: 13px; border-radius: 3px; background: #2e2820; color: #f6f0e2; font-weight: 700; text-align: center; text-decoration: none; }
+  .login:hover { background: #4a4032; }
+  .login:focus-visible { outline: 2px solid #2e2820; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>꼬맨틀</h1>
+  <ol>
+    <li>치지직 채팅으로 함께 정답 단어를 맞히는 단어 유사도 추측 게임.</li>
+    <li>채팅에 느낌표와 단어를 쳐서 추측한다. <span class="example">¶ !사랑</span></li>
+  </ol>
+  <div id="error" role="alert" hidden></div>
+  <a class="login" href="/login/chzzk">치지직 로그인</a>
+</main>
+<script>
+const ERRORS = {
+  failed: '치지직 로그인에 실패했어요. 다시 시도해 주세요.',
+  unconfigured: '서버의 .env에 CHZZK_CLIENT_ID와 CHZZK_CLIENT_SECRET을 넣고 다시 실행해 주세요.',
+};
+const error = ERRORS[new URLSearchParams(location.search).get('error')];
+if (error) {
+  const box = document.getElementById('error');
+  box.textContent = error;
+  box.hidden = false;
+  history.replaceState(null, '', '/login');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>꼬맨틀 - 치지직 채팅 버전</title>
+<style>
+  :root { --ink: #2e2820; --soft: #6b5f4d; --line: #d3c6ab; --paper: #fbf6ea; --mark: #f3dc9a; --cover: #5a3820; --red: #a3271c; --row: 36px; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { display: flex; flex-direction: column; height: 100vh; min-height: 700px; margin: 0; padding: 14px 52px 30px 36px; color: var(--ink);
+    font: 16px/1.7 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; word-break: keep-all; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #f5efe1 url(/background2.webp) center / cover no-repeat; }
+  p, h1, h2, dl, dd { margin: 0; }
+  input, button { font: inherit; color: inherit; }
+  button { padding: 7px 16px; border: 1px solid var(--ink); border-radius: 3px; background: transparent; cursor: pointer; white-space: nowrap; }
+  button:hover:enabled { background: #2e28201a; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .account { display: flex; justify-content: flex-end; align-items: center; gap: 9px; width: 100%; max-width: 1240px; margin: 0 auto 14px; font-size: 14px; }
+  .account button { margin-left: 6px; padding: 3px 12px; }
+  #userName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #b3a78f; }
+  #status.on { background: #3f9655; box-shadow: 0 0 0 3px #3f965533; }
+  #status.error { background: var(--red); }
+
+  /* 갈색 표지 위에 펼쳐 놓은 사전 */
+  .book { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; width: 100%; max-width: 1240px; max-height: 860px; margin: 0 auto; padding: 12px 14px 16px;
+    border-radius: 10px; background: linear-gradient(90deg, #6b4527, var(--cover) 4%, var(--cover) 48%, #3b2312 50%, var(--cover) 52%, var(--cover) 96%, #6b4527); box-shadow: 0 18px 40px #3b231259; }
+  .page { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 22px 44px 16px; background-color: var(--paper); }
+  /* 안쪽은 책등 그늘, 바깥쪽은 겹겹이 쌓인 종이 */
+  .left { border-radius: 4px 0 0 4px; background-image: linear-gradient(270deg, #5a382052, #5a382014 5%, transparent 14%); box-shadow: -2px 1px 0 #e6dac0, -3px 2px 0 #b9a684, -5px 3px 0 #e6dac0, -6px 4px 0 #b9a684; }
+  .right { border-radius: 0 4px 4px 0; background-image: linear-gradient(90deg, #5a382052, #5a382014 5%, transparent 14%); box-shadow: 2px 1px 0 #e6dac0, 3px 2px 0 #b9a684, 5px 3px 0 #e6dac0, 6px 4px 0 #b9a684; }
+  .running { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; border-bottom: 3px double var(--ink); font-size: 14px; font-weight: 700; }
+  .folio { margin-top: auto; padding-top: 10px; color: var(--soft); font-size: 13px; text-align: center; }
+
+  h1 { margin-top: 18px; font-size: 40px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+  /* 입력칸: 종이에 그은 줄 위에 쓰는 느낌 */
+  .field { display: flex; align-items: flex-end; gap: 14px; margin-top: 12px; border-bottom: 2px solid var(--ink); }
+  .field:focus-within { border-color: var(--red); }
+  .field input { flex: 1; min-width: 0; height: 54px; padding: 0 2px; border: 0; outline: 0; background: transparent; font-size: 24px; font-weight: 700; }
+  .field input::placeholder { color: #857863; font-weight: 400; }
+  .field button { height: 42px; margin-bottom: 7px; padding: 0 20px; background: var(--ink); color: #f6f0e2; font-weight: 700; }
+  .field button:hover:enabled { background: #4a4032; }
+  #message { min-height: 28px; padding-top: 4px; font-size: 14px; color: var(--red); }
+
+  /* 방금 추측한 낱말: 왼쪽 면의 남은 공간 가운데에 크게 보여 준다 */
+  .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 8px 0 18px; }
+  #waiting { color: var(--soft); font-size: 20px; text-align: center; }
+  #latest { position: relative; container-type: inline-size; }
+  #latest .nth { color: var(--soft); }
+  /* 긴 낱말도 잘리지 않게 글자 수(--len)에 맞춰 줄인다 */
+  #latest .word { margin-bottom: 18px; font-size: min(100px, 11.5vh, calc((100cqw - var(--stamp, 0px)) / var(--len, 2))); font-weight: 800; line-height: 1.25; letter-spacing: -.03em; white-space: nowrap; }
+  #latest dl { display: grid; grid-template-columns: auto auto minmax(0, 1fr); border: solid var(--ink); border-width: 2px 0 1px; }
+  #latest dl div { min-width: 0; padding: 10px 22px; border-left: 1px solid var(--line); }
+  #latest dl div:first-child { padding-left: 0; border-left: 0; }
+  #latest dl div:last-child { padding-right: 0; }
+  #latest dt { color: var(--soft); font-size: 14px; }
+  #latest dd { overflow: hidden; font-size: 24px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+  #latest mark { padding: 0 6px; background: var(--mark); color: inherit; }
+  #latest.win { --stamp: 116px; }
+  #latest.win .by { font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
+  #latest.win::after { content: "정답"; position: absolute; top: -14px; right: 0; display: grid; place-items: center; width: 104px; height: 104px; border: 5px double var(--red); border-radius: 50%;
+    background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: rotate(-12deg); }
+  #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 8px; }
+  .left .folio { margin-top: 0; }
+
+  /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b3a78f transparent; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  th, td { height: var(--row); padding: 0 7px; line-height: 1.3; border-bottom: 1px solid var(--line); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th { position: sticky; top: 0; z-index: 1; border-bottom-color: var(--ink); background: var(--paper); font-size: 13px; }
+  th:nth-child(1) { width: 50px; } th:nth-child(3) { width: 70px; } th:nth-child(4) { width: 98px; }
+  td:nth-child(1), td:nth-child(5) { color: var(--soft); font-size: 14px; }
+  td:nth-child(2) { font-size: 17px; font-weight: 800; }
+  td:nth-child(3), th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+  /* 순위가 높을수록 형광펜을 길게 칠한다 */
+  td:nth-child(4) { background: linear-gradient(90deg, var(--mark) var(--near, 0%), transparent var(--near, 0%)) center / 100% 70% no-repeat; }
+  tr.now td { background-color: #efe4ca; }
+  .empty { padding: 40px 0; color: var(--soft); text-align: center; }
+
+  /* 사전 옆면의 자음 색인. 방금 추측한 낱말의 첫 자음이 튀어나온다 */
+  #tabs { position: absolute; top: 40px; bottom: 40px; left: 100%; display: flex; flex-direction: column; gap: 3px; width: 34px; }
+  #tabs span { flex: 1; display: grid; place-items: center; width: 24px; border-radius: 0 5px 5px 0; background: #8a6240; color: #fbf6ea; font-size: 13px; font-weight: 700; transition: width .2s; }
+  #tabs .on { width: 34px; background: var(--red); }
+
+  @media (max-width: 900px) {
+    body { height: auto; min-height: 100vh; padding: 12px 12px 28px; }
+    .book { grid-template-columns: minmax(0, 1fr); max-height: none; padding: 8px; background: var(--cover); }
+    .page { padding: 18px 18px 14px; border-radius: 3px; background-image: none; box-shadow: none; }
+    .right { border-top: 1px solid var(--line); }
+    .left .folio, #tabs { display: none; }
+    h1 { margin-top: 12px; font-size: 34px; }
+    .field input { font-size: 20px; }
+    .stage { min-height: 210px; }
+    #latest .word { margin-bottom: 12px; font-size: min(72px, calc((100cqw - var(--stamp, 0px)) / var(--len, 2))); }
+    #latest dl div { padding: 8px 12px; }
+    #latest dd { font-size: 18px; }
+    #latest.win { --stamp: 92px; }
+    #latest.win .by { font-size: 16px; }
+    #latest.win::after { width: 84px; height: 84px; font-size: 26px; }
+    .scroll { overflow: visible; }
+    th, td { padding: 0 4px; font-size: 14px; }
+    td:nth-child(2) { font-size: 16px; }
+    th:nth-child(1) { width: 34px; } th:nth-child(3) { width: 56px; } th:nth-child(4) { width: 78px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #tabs span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="account">
+  <span id="status" role="img"></span>
+  <span id="userName"></span>
+  <button id="logout">로그아웃</button>
+</div>
+
+<main class="book">
+  <section class="page left">
+    <div class="running"><span>낱말 추측</span><span id="gameNo"></span></div>
+    <h1>꼬맨틀</h1>
+    <form class="field" id="guessForm">
+      <input id="word" aria-label="추측할 단어" placeholder="단어를 입력하세요" autocomplete="off">
+      <button>추측하기</button>
+    </form>
+    <p id="message" role="alert"></p>
+    <div class="stage">
+      <p id="waiting">첫 낱말을 기다리고 있어요.</p>
+      <div id="latest" role="status" hidden>
+        <p class="nth"></p>
+        <p class="word"></p>
+        <dl>
+          <div><dt>유사도</dt><dd class="score"></dd></div>
+          <div><dt>순위</dt><dd class="rank"></dd></div>
+          <div><dt class="who"></dt><dd class="by"></dd></div>
+        </dl>
+      </div>
+      <p id="result" role="status" hidden></p>
+    </div>
+    <div class="actions">
+      <button id="giveUp">포기하기</button>
+      <button id="newGame">새 게임</button>
+    </div>
+    <p class="folio" id="folioLeft" aria-hidden="true"></p>
+  </section>
+  <section class="page right">
+    <div class="running"><span>가까운 낱말</span><span id="count"></span></div>
+    <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="추측한 단어 목록">
+      <table>
+        <thead><tr><th>#</th><th>단어</th><th>유사도</th><th>순위</th><th>닉네임</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="empty" id="empty">아직 추측한 낱말이 없어요.</p>
+    </div>
+    <p class="folio" id="folioRight" aria-hidden="true"></p>
+  </section>
+  <div id="tabs" aria-hidden="true"></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX_ROWS = 500; // 화면에 그리는 최대 단어 수 (유사도 높은 순)
+const STREAMER = '스트리머';
+
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+async function api(path, params = {}) {
+  let res;
+  try { res = await fetch(`/api/${path}?${new URLSearchParams(params)}`); }
+  catch { throw new Error('서버에 연결하지 못했어요.'); }
+  if (res.status === 401) location.href = '/login'; // 로그인이 만료됨
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+// ── 게임 ──
+let game = null;       // { no, top1, top10, top1000, guesses: [], latest, result }
+let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
+let renderQueued = false;
+
+function startGame(next) {
+  game = next;
+  $('scroll').scrollTop = 0;
+  seen = new Set(game.guesses.map((g) => g.word));
+  $('message').textContent = '';
+  update();
+}
+
+async function newGame() {
+  startGame({ ...(await api('new')), guesses: [], latest: null, result: null });
+}
+
+async function submit(word, nickname) {
+  const current = game;
+  if (!current || current.result) return;
+  const manual = nickname === STREAMER;
+  if (seen.has(word)) {
+    const old = current.guesses.find((g) => g.word === word);
+    if (manual && old) { current.latest = old; update(); }
+    if (manual && !old) $('message').textContent = `'${word}'은(는) 알 수 없는 단어예요.`;
+    return;
+  }
+  seen.add(word);
+  let r;
+  try {
+    r = await api('guess', { no: current.no, word });
+  } catch (e) {
+    if (game === current) seen.delete(word);
+    if (manual) $('message').textContent = e.message;
+    return;
+  }
+  if (game !== current || current.result) return; // 기다리는 사이 게임이 끝났거나 바뀜
+  if (!r.known) {
+    if (manual) $('message').textContent = `'${word}'은(는) 알 수 없는 단어예요.`;
+    return;
+  }
+  const entry = { n: current.guesses.length + 1, word: r.word, similarity: r.similarity, rank: r.rank, correct: r.correct, nickname };
+  current.guesses.push(entry);
+  current.latest = entry;
+  if (r.correct) current.result = { answer: r.word, nickname };
+  update();
+}
+
+// 채팅이 몰려도 화면은 한 프레임에 한 번만 그린다
+function update() {
+  if (renderQueued) return;
+  renderQueued = true;
+  setTimeout(() => { renderQueued = false; save('game', game); render(); }, 50);
+}
+
+const rankText = (g) => (g.correct ? '정답!' : g.rank ? `${g.rank}위` : '1000위 밖');
+
+function row(g) {
+  const tr = document.createElement('tr');
+  for (const text of [g.n, g.word, g.similarity.toFixed(2), rankText(g), g.nickname]) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    td.title = text;
+    tr.append(td);
+  }
+  const near = g.correct ? 100 : g.rank ? (1001 - g.rank) / 10 : 0;
+  tr.children[3].style.setProperty('--near', `${near}%`);
+  tr.classList.toggle('now', g.word === game.latest?.word);
+  return tr;
+}
+
+const INITIALS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'];
+$('tabs').append(...INITIALS.map((c) => Object.assign(document.createElement('span'), { textContent: c })));
+
+// 첫 글자의 초성 (된소리는 예사소리 칸에 넣는다)
+const initialOf = (word) => 'ㄱㄱㄴㄷㄷㄹㅁㅂㅂㅅㅅㅇㅈㅈㅊㅋㅌㅍㅎ'[Math.floor((word.charCodeAt(0) - 0xac00) / 588)];
+
+function renderLatest() {
+  const g = game.latest;
+  const box = $('latest');
+  box.hidden = !g;
+  $('waiting').hidden = !!g || !!game.result;
+  box.classList.toggle('win', !!g?.correct);
+  const initial = g && initialOf(g.word);
+  [...$('tabs').children].forEach((tab) => tab.classList.toggle('on', tab.textContent === initial));
+  if (!g) return;
+  const part = (name) => box.querySelector(`.${name}`);
+  part('nth').textContent = `${g.n}번째 추측`;
+  part('word').textContent = g.word;
+  part('word').style.setProperty('--len', g.word.length);
+  part('score').textContent = g.similarity.toFixed(2);
+  const rank = document.createElement(g.rank || g.correct ? 'mark' : 'span');
+  rank.textContent = rankText(g);
+  part('rank').replaceChildren(rank);
+  part('who').textContent = g.correct ? '맞힌 사람' : '추측한 사람';
+  part('by').textContent = part('by').title = g.nickname;
+}
+
+function render() {
+  $('gameNo').textContent = `${game.no}번째 문제`;
+  $('folioLeft').textContent = game.no * 2;
+  $('folioRight').textContent = game.no * 2 + 1;
+  renderLatest();
+  const sorted = [...game.guesses].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_ROWS);
+  $('list').replaceChildren(...sorted.map(row));
+  $('empty').hidden = sorted.length > 0;
+  $('count').textContent = `추측 ${game.guesses.length}개`;
+  const { result } = game;
+  // 누군가 맞혔을 때는 위의 표제어 자리에 함께 나오므로, 포기했을 때만 따로 알려 준다
+  $('result').hidden = !result || !!result.nickname;
+  $('result').textContent = result ? `정답은 '${result.answer}'이었어요.` : '';
+  $('giveUp').disabled = !!result;
+}
+
+const showError = (e) => { $('message').textContent = e.message; };
+
+$('guessForm').onsubmit = (e) => {
+  e.preventDefault();
+  const word = $('word').value.trim().normalize('NFC');
+  $('word').value = '';
+  $('message').textContent = '';
+  if (word) submit(word, STREAMER);
+};
+$('giveUp').onclick = async () => {
+  const current = game;
+  if (!current || current.result || !confirm('포기하고 정답을 볼까요?')) return;
+  try {
+    const { answer } = await api('answer', { no: current.no });
+    if (game !== current || current.result) return;
+    current.result = { answer, nickname: null };
+    update();
+  } catch (e) { showError(e); }
+};
+$('newGame').onclick = () => {
+  if (game && !game.result && game.guesses.length && !confirm('진행 중인 게임을 끝내고 새로 시작할까요?')) return;
+  newGame().catch(showError);
+};
+
+// ── 치지직 채팅 (읽기 전용) ──
+const CMD = { PING: 0, PONG: 10000, CONNECT: 100, CONNECTED: 10100, CHAT: 93101 };
+
+// 연결 상태는 닉네임 옆 점의 색으로만 보여 주고, 자세한 내용은 마우스를 올리면 나온다
+function setStatus(text, kind = '') {
+  $('status').className = kind;
+  $('status').title = text;
+  $('status').setAttribute('aria-label', text);
+}
+
+// 로그인한 채널의 채팅에 연결한다. 방송이 꺼져 있거나 끊기면 될 때까지 다시 시도한다.
+function connectChat() {
+  let delay = 2000;
+  const retry = (reason) => {
+    setStatus(`${reason} 자동으로 다시 연결해요.`, 'error');
+    setTimeout(open, delay);
+    delay = Math.min(delay * 2, 15000);
+  };
+
+  async function open() {
+    let info;
+    try {
+      info = await api('chat');
+    } catch (e) {
+      return retry(e.message);
+    }
+    const ws = new WebSocket('wss://kr-ss1.chat.naver.com/chat');
+    const send = (data) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ ver: '2', ...data }));
+    let ping;
+    ws.onopen = () => {
+      send({ cmd: CMD.CONNECT, svcid: 'game', cid: info.chatChannelId, tid: 1,
+        bdy: { uid: null, devType: 2001, accTkn: info.accessToken, auth: 'READ' } });
+      ping = setInterval(() => send({ cmd: CMD.PING }), 20000);
+    };
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.cmd === CMD.PING) send({ cmd: CMD.PONG });
+      else if (data.cmd === CMD.CONNECTED) {
+        delay = 2000;
+        setStatus('채팅 연결됨', 'on');
+      } else if (data.cmd === CMD.CHAT) data.bdy?.forEach(onChat);
+    };
+    ws.onclose = () => {
+      clearInterval(ping);
+      retry('채팅 연결이 끊겼어요.');
+    };
+  }
+
+  setStatus('채팅 연결 중');
+  open();
+}
+
+function onChat({ msg, profile }) {
+  // '!단어' 형식의 채팅만 추측으로 본다
+  const match = /^[!\uFF01]\s*([가-힣]{1,20})$/.exec((msg ?? '').trim().normalize('NFC'));
+  if (!match) return;
+  let nickname;
+  try { nickname = JSON.parse(profile)?.nickname; } catch {}
+  submit(match[1], nickname || '익명');
+}
+
+
+// ── 치지직 로그인 ──
+$('logout').onclick = async () => {
+  try {
+    const res = await fetch('/logout', { method: 'POST' });
+    if (!res.ok) throw new Error();
+  } catch { return showError(new Error('로그아웃하지 못했어요.')); }
+  location.href = '/login';
+};
+
+// ── 시작: 새로고침해도 하던 게임을 이어 간다 ──
+(async () => {
+  const saved = load('game');
+  try {
+    if (saved) {
+      // 단어 데이터를 다시 만들면 같은 번호라도 정답이 달라지므로 확인하고 잇는다
+      const info = await api('game', { no: saved.no }).catch(() => null);
+      if (info && info.top1 === saved.top1 && info.top1000 === saved.top1000) startGame(saved);
+    }
+    if (!game) await newGame();
+  } catch (e) { showError(e); }
+  try {
+    const { user } = await api('me');
+    $('userName').textContent = user.channelName;
+    connectChat();
+  } catch (e) { showError(e); }
+})();
+</script>
+</body>
+</html>

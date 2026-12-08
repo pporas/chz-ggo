@@ -1,0 +1,10 @@
+{
+  "name": "chz-ggo",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "data": "node scripts/build-data.js",
+    "start": "node server.js"
+  }
+}
