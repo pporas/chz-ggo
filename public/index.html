@@ -81,10 +81,8 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   #modeButton { margin-left: auto; }
-  #hint { min-width: 114px; }
+  #hint { width: 72px; padding-inline: 0; } /* 힌트를 켜도 옆 버튼이 밀리지 않게 */
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
-  .actions .asking, .actions .asking:hover:enabled { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
-  .actions .asking { padding-inline: 0; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
@@ -407,11 +405,11 @@ function render() {
   $('result').hidden = !result || !!result.nickname || !!streamer;
   $('result').textContent = result ? `정답은 '${result.answer}'이었어요.` : '';
   $('giveUp').disabled = !!result;
-  $('giveUp').refresh();
-  $('newGame').refresh();
+  $('giveUp').textContent = streamer ? '정답 공개' : '포기하기';
+  $('newGame').textContent = streamer ? '새 문제' : '새 게임';
   $('hint').disabled = !!result || !!game.hint;
   $('hint').classList.toggle('shown', !!game.hint);
-  $('hint').textContent = game.hint ? `힌트: ${game.hint}글자` : '힌트';
+  $('hint').textContent = game.hint ? `${game.hint}글자` : '힌트';
 }
 
 const showError = (e) => { $('message').textContent = e.message; };
@@ -423,37 +421,6 @@ $('guessForm').onsubmit = (e) => {
   $('message').textContent = '';
   if (word) submit(word, STREAMER);
 };
-// 버튼을 한 번 누르면 버튼 글자로 되묻고, 다시 누르면 실행한다. 4초가 지나거나 다른 곳을 누르면 취소된다.
-// texts()는 [평소 글자, 되묻는 글자]를 돌려준다.
-function askOnButton(button, texts, needsAsk, action) {
-  let askedAt = 0;
-  let timer;
-  const reset = () => {
-    clearTimeout(timer);
-    askedAt = 0;
-    button.textContent = texts()[0];
-    button.classList.remove('asking');
-    button.style.width = '';
-  };
-  button.refresh = () => { if (!askedAt) button.textContent = texts()[0]; };
-  button.onclick = () => {
-    if (!askedAt && needsAsk()) {
-      askedAt = Date.now();
-      button.style.width = `${button.getBoundingClientRect().width}px`; // 글자가 바뀌어도 옆 버튼이 밀리지 않게
-      button.textContent = texts()[1];
-      button.classList.add('asking');
-      timer = setTimeout(reset, 4000);
-      return;
-    }
-    if (askedAt && Date.now() - askedAt < 400) return; // 실수로 두 번 누른 것은 무시
-    reset();
-    action().catch(showError);
-  };
-  button.onblur = () => { if (askedAt) reset(); }; // 다른 버튼으로 옮겨 가면 원래대로
-  button.onkeydown = (e) => { if (e.key === 'Escape') reset(); };
-  document.addEventListener('pointerdown', (e) => { if (askedAt && e.target !== button) reset(); });
-}
-
 // 일반 모드의 힌트: 정답의 글자 수를 알려 준다. 새 게임을 시작할 때까지 버튼 자리에 남는다.
 $('hint').onclick = async () => {
   const current = game;
@@ -469,21 +436,25 @@ $('hint').onclick = async () => {
   }
 };
 
-askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말요?'] : ['포기하기', '정말요?']), () => true, async () => {
+$('giveUp').onclick = async () => {
   const current = game;
   if (!current || current.result) return;
-  const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
-  if (game !== current || current.result) return;
-  current.result = { answer, nickname: null };
-  update();
-});
-// 진행 중인 추측이 있을 때만 되묻는다
-askOnButton(
-  $('newGame'),
-  () => (game?.streamer ? ['새 문제', '정말요?'] : ['새 게임', '정말요?']),
-  () => game && !game.result && game.guesses.length > 0,
-  async () => (game?.streamer ? openSetup() : newGame())
-);
+  try {
+    const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
+    if (game !== current || current.result) return;
+    current.result = { answer, nickname: null };
+    update();
+  } catch (e) { showError(e); }
+};
+
+$('newGame').onclick = async () => {
+  $('newGame').disabled = true; // 두 번 눌러도 한 번만 시작한다
+  try {
+    if (game?.streamer) openSetup();
+    else await newGame();
+  } catch (e) { showError(e); }
+  $('newGame').disabled = false;
+};
 
 // ── 스트리머 모드: 스트리머가 정한 정답을 시청자가 맞힌다 ──
 // 정답이 서버로 나가지 않도록 단어 벡터를 받아 와서 유사도와 순위를 브라우저에서 계산한다.
