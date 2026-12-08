@@ -33,7 +33,7 @@ createServer(async (req, res) => {
       method: req.method,
       headers: { cookie: req.headers.cookie ?? '' },
     });
-    const response = await handle(request, { ...process.env, ASSETS, AI: undefined });
+    const response = await handle(request, { ...process.env, ASSETS, AI: undefined, AI_USAGE: undefined });
     res.writeHead(response.status, [...response.headers].flat());
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {

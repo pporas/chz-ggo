@@ -3,6 +3,9 @@ import { UserError } from './error.js';
 import { hasWord } from './game.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+// 하루 무료 한도와 이 모델의 토큰당 사용량 (https://developers.cloudflare.com/workers-ai/platform/pricing/)
+const FREE_NEURONS = 10_000;
+const neuronsOf = (usage) => (usage ? (usage.prompt_tokens * 9091 + usage.completion_tokens * 27273) / 1e6 : 5) || 5;
 const TIMEOUT = 15_000;
 const PAUSE = 60_000; // 실패하면 (하루 무료 한도 초과 등) 잠시 호출을 멈춘다
 const MIN_NEAR = 3;
@@ -23,7 +26,27 @@ const EXAMPLES = [
 const cache = new Map(); // 단어 → 비슷한 말 목록 (없으면 빈 배열)
 let pausedUntil = 0;
 
-async function ask(ai, word) {
+// 사용량을 세지 못해도 게임은 계속한다
+async function addUsage(aiUsage, neurons) {
+  try {
+    await aiUsage?.add(neurons);
+  } catch (e) {
+    console.warn('AI 사용량 저장 실패:', e.message);
+  }
+}
+
+/** 오늘 남은 무료 한도(%). 알 수 없으면 null. */
+export async function aiLeft(aiUsage) {
+  if (!aiUsage) return null;
+  try {
+    return Math.max(0, Math.floor((1 - (await aiUsage.used()) / FREE_NEURONS) * 1000) / 10);
+  } catch (e) {
+    console.warn('AI 사용량 확인 실패:', e.message);
+    return null;
+  }
+}
+
+async function ask(ai, word, aiUsage) {
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('시간 초과')), TIMEOUT); });
   const run = ai.run(MODEL, {
@@ -38,6 +61,7 @@ async function ask(ai, word) {
   });
   try {
     const result = await Promise.race([run, timeout]);
+    await addUsage(aiUsage, neuronsOf(result?.usage));
     const text = result?.choices?.[0]?.message?.content ?? result?.response;
     if (typeof text !== 'string' || !text.trim()) throw new Error('빈 응답');
     return text;
@@ -47,16 +71,18 @@ async function ask(ai, word) {
 }
 
 /** 단어장에 있는 비슷한 말 목록을 돌려준다. 풀이할 수 없는 단어면 빈 배열. */
-export async function analyze(ai, word) {
+export async function analyze(ai, word, aiUsage) {
   if (!/^[가-힣]{2,20}$/.test(word)) return [];
   if (cache.has(word)) return cache.get(word);
   if (!ai || Date.now() < pausedUntil) throw new UserError('단어장에 없는 단어예요. 지금은 AI 분석을 쓸 수 없어요.', 503);
   let text;
   try {
-    text = await ask(ai, word);
+    text = await ask(ai, word, aiUsage);
   } catch (e) {
     console.warn('AI 분석 실패:', e.message);
     pausedUntil = Date.now() + PAUSE;
+    // 같은 계정의 다른 곳에서 쓴 양은 세지 못하므로, 한도 초과 오류가 오면 다 쓴 것으로 맞춘다
+    if (/daily free allocation/i.test(e.message)) await addUsage(aiUsage, FREE_NEURONS);
     throw new UserError('AI가 단어를 분석하지 못했어요. 잠시 후 다시 시도해 주세요.', 503);
   }
   const found = [...new Set(text.normalize('NFC').split(/[,\n]/).map((w) => w.trim()))].filter(hasWord);

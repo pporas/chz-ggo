@@ -1,7 +1,7 @@
 // 요청 처리. 로컬(server.js)과 Cloudflare Workers(worker.js)가 함께 쓴다.
 import { Buffer } from 'node:buffer';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { analyze } from './analyze.js';
+import { aiLeft, analyze } from './analyze.js';
 import { chatInfo, fetchUser } from './chzzk.js';
 import { UserError } from './error.js';
 import { answerOf, gameInfo, guess, newGame } from './game.js';
@@ -88,12 +88,13 @@ const routes = {
   '/api/game': ({ no, secret }) => gameInfo(no, secret),
   '/api/guess': ({ no, word, secret, assets }) => guess(no, word, secret, assets),
   // 스트리머 모드에서 단어장에 없는 단어를 AI로 풀이한다. 점수는 브라우저가 계산한다.
-  '/api/analyze': async ({ word, ai }) => ({ near: await analyze(ai, word) }),
+  '/api/analyze': async ({ word, ai, aiUsage }) => ({ near: await analyze(ai, word, aiUsage) }),
+  '/api/ai-left': async ({ aiUsage }) => ({ left: await aiLeft(aiUsage) }),
   '/api/answer': ({ no, secret }) => ({ answer: answerOf(no, secret) }),
   '/api/chat': ({ user }) => chatInfo(user.channelId),
 };
 
-/** env: CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET, CHZZK_REDIRECT_URI(선택), ASSETS(public 폴더), AI(선택, Workers AI) */
+/** env: CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET, CHZZK_REDIRECT_URI(선택), ASSETS(public 폴더), AI와 AI_USAGE(선택, Workers AI와 사용량 저장소) */
 export async function handle(request, env) {
   try {
     const url = new URL(request.url);
@@ -120,6 +121,7 @@ export async function handle(request, env) {
       secret: config.clientSecret,
       assets: env.ASSETS,
       ai: env.AI,
+      aiUsage: env.AI_USAGE,
     };
     return json(200, await routes[path](context));
   } catch (e) {

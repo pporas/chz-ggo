@@ -37,6 +37,8 @@ npm start      # http://localhost:3000
 
 Cloudflare에 배포했을 때만 동작합니다. 하루 무료 한도를 넘으면 그날은 분석만 멈추고 게임은 계속됩니다. 모델과 지시문은 `src/analyze.js`에 있습니다.
 
+스트리머 모드 화면 위쪽에 오늘 남은 무료 한도가 나옵니다. 이 사이트에서 쓴 양을 Durable Object(`worker.js`의 `AiUsage`)에 더해 계산한 추정치이고, 모든 접속자가 함께 쓰며 매일 오전 9시에 다시 채워집니다.
+
 ## Cloudflare Workers에 배포
 1. 치지직 개발자 센터의 로그인 리디렉션 URL을 `https://<워커 주소>/callback`으로 등록합니다.
 2. Cloudflare 대시보드에서 워커의 **Settings > Variables and Secrets**에 `CHZZK_CLIENT_ID`와 `CHZZK_CLIENT_SECRET`을 Secret으로 추가합니다. Build 쪽 변수가 아닙니다.
