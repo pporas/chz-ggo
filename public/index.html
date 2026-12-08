@@ -186,7 +186,7 @@ async function api(path, params = {}) {
 }
 
 // ── 게임 ──
-let game = null;       // { no, top1, top10, top1000, guesses: [], latest, result }
+let game = null;       // { no, id, guesses: [], latest, result }
 let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
 let renderQueued = false;
 
@@ -402,7 +402,7 @@ $('logout').onclick = async () => {
     if (saved) {
       // 단어 데이터를 다시 만들면 같은 번호라도 정답이 달라지므로 확인하고 잇는다
       const info = await api('game', { no: saved.no }).catch(() => null);
-      if (info && info.top1 === saved.top1 && info.top1000 === saved.top1000) startGame(saved);
+      if (info && info.id === saved.id) startGame(saved);
     }
     if (!game) await newGame();
   } catch (e) { showError(e); }

@@ -35,7 +35,7 @@
 <script>
 const ERRORS = {
   failed: '치지직 로그인에 실패했어요. 다시 시도해 주세요.',
-  unconfigured: '서버의 .env에 CHZZK_CLIENT_ID와 CHZZK_CLIENT_SECRET을 넣고 다시 실행해 주세요.',
+  unconfigured: '서버에 CHZZK_CLIENT_ID와 CHZZK_CLIENT_SECRET이 설정되지 않았어요.',
 };
 const error = ERRORS[new URLSearchParams(location.search).get('error')];
 if (error) {

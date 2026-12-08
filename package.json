@@ -4,7 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "data": "node scripts/build-data.js",
+    "data": "node scripts/build-data.js && node scripts/pack-data.js",
     "start": "node server.js"
   }
 }
