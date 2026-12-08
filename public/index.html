@@ -73,7 +73,9 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #latest mark { padding: 0 6px; background: var(--mark); color: inherit; }
   #latest.win { --stamp: 116px; }
   #latest.win .by { font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
-  #latest.win::after { content: "정답"; position: absolute; top: -14px; right: 0; display: grid; place-items: center; width: 104px; height: 104px; border: 5px double var(--red); border-radius: 50%;
+  /* 정답 도장: 아래쪽이 표의 윗선에 닿게 찍는다 */
+  #latest dl { position: relative; }
+  #latest.win dl::after { content: "정답"; position: absolute; bottom: calc(100% + 6px); right: 0; display: grid; place-items: center; width: 104px; height: 104px; border: 5px double var(--red); border-radius: 50%;
     background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: rotate(-12deg); }
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -139,7 +141,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     #latest dd { font-size: 18px; }
     #latest.win { --stamp: 92px; }
     #latest.win .by { font-size: 16px; }
-    #latest.win::after { width: 84px; height: 84px; font-size: 26px; }
+    #latest.win dl::after { width: 84px; height: 84px; font-size: 26px; }
     .scroll { overflow: visible; }
     th, td { padding: 0 4px; font-size: 14px; }
     td:nth-child(2) { font-size: 16px; }
@@ -231,7 +233,7 @@ async function api(path, params = {}) {
 }
 
 // ── 게임 ──
-// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, secretNear(단어장에 없는 정답일 때), ... }. 공통: guesses, latest, result
+// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, secretNear(AI가 풀이한 정답일 때), ... }. 공통: guesses, latest, result
 let game = null;
 let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
 let renderQueued = false;
@@ -274,7 +276,7 @@ async function submit(word, nickname) {
   let r;
   try {
     r = current.streamer ? await guessLocally(current, word) : await api('guess', { no: current.no, word });
-    // 스트리머 모드에서만 단어장에 없는 단어를 AI로 추정한다
+    // 스트리머 모드에서만 사전에도 FastText에도 없는 단어를 AI로 추정한다
     if (current.streamer && !r.known && /^[가-힣]{2,20}$/.test(word)) {
       r = await queueAi(async () => {
         if (game !== current || current.result) return r;
@@ -327,7 +329,7 @@ const rankText = (g) => (g.correct ? '정답!' : g.rank ? `${g.rank}위` : '1000
 const censored = (text) => Object.assign(document.createElement('span'), { className: 'censor', textContent: '*'.repeat([...text].length) });
 
 // AI가 추정한 점수라는 표시
-const aiTag = () => Object.assign(document.createElement('span'), { className: 'ai', textContent: 'AI', title: '단어장에 없어 AI가 추정한 점수예요' });
+const aiTag = () => Object.assign(document.createElement('span'), { className: 'ai', textContent: 'AI', title: 'AI가 추정한 점수예요' });
 
 function row(g) {
   const tr = document.createElement('tr');
@@ -360,7 +362,7 @@ function renderLatest() {
   [...$('tabs').children].forEach((tab) => tab.classList.toggle('on', tab.textContent === initial));
   if (!g) return;
   const part = (name) => box.querySelector(`.${name}`);
-  part('nth').replaceChildren(`${g.n}번째 추측`, ...(g.ai ? [aiTag(), ' 단어장에 없어 AI가 추정했어요'] : []));
+  part('nth').replaceChildren(`${g.n}번째 추측`, ...(g.ai ? [aiTag(), ' 처음 보는 단어라 AI가 추정했어요'] : []));
   part('word').textContent = g.word;
   part('word').style.setProperty('--len', g.word.length);
   part('score').textContent = g.similarity.toFixed(2);
@@ -491,32 +493,58 @@ function loadLexicon() {
   return lexicon;
 }
 
-// near: 단어장에 없는 단어일 때 AI가 고른 비슷한 말들. 점수는 그 말들의 평균으로 추정한다.
-async function guessLocally({ secret, secretNear }, word, near) {
-  if (word === secret) return { known: true, word, correct: true, similarity: 100, rank: null };
-  const { words, vectors, indexOf } = await loadLexicon();
+// 사전에 없는 단어의 FastText 벡터. 없으면 null. (파일 이름과 구조는 src/format.js와 같다)
+async function extraVector(word) {
+  if (!/^[가-힣]{1,20}$/.test(word)) return null;
+  let h = 0;
+  for (let i = 0; i < word.length; i++) h = (Math.imul(h, 31) + word.charCodeAt(i)) >>> 0;
+  const buffer = await (await fetchFile(`x/${h % 1024}.bin`)).arrayBuffer();
+  const size = new DataView(buffer).getUint32(0, true);
+  const at = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))).indexOf(word);
+  if (at < 0) return null;
+  const v = new Int8Array(buffer, 4 + size + at * DIM, DIM);
+  const norm = Math.hypot(...v);
+  return Float64Array.from(v, (x) => x / norm);
+}
+
+// 단어의 벡터. near(AI가 고른 비슷한 말들)가 있으면 그 평균으로 대신한다.
+async function vectorFor(word, near) {
+  const { vectors, indexOf } = await loadLexicon();
   const ids = (near ?? [word]).map((w) => indexOf.get(w)).filter((id) => id !== undefined);
-  if (!ids.length) return { known: false };
-  if (ranking?.secret !== secret) {
-    const center = new Float64Array(DIM);
-    const base = secretNear ?? [secret];
-    for (const w of base) {
-      const start = indexOf.get(w) * DIM;
-      for (let d = 0; d < DIM; d++) center[d] += vectors[start + d] / base.length;
-    }
-    const sims = new Float64Array(words.length);
-    for (let i = 0, v = 0; i < words.length; i++) {
-      let dot = 0;
-      for (let d = 0; d < DIM; d++) dot += center[d] * vectors[v++];
-      sims[i] = dot / SCALE ** 2;
-    }
-    const answer = indexOf.get(secret);
-    const top = [...sims.keys()].filter((i) => i !== answer).sort((x, y) => sims[y] - sims[x]).slice(0, TOP);
-    ranking = { secret, sims, top, ranks: new Map(top.map((i, n) => [i, n + 1])) };
+  if (!ids.length) return near ? null : extraVector(word);
+  const mean = new Float64Array(DIM);
+  for (const id of ids) for (let d = 0; d < DIM; d++) mean[d] += vectors[id * DIM + d] / SCALE / ids.length;
+  return mean;
+}
+
+async function rankingOf({ secret, secretNear }) {
+  if (ranking?.secret === secret) return ranking;
+  const { words, vectors, indexOf } = await loadLexicon();
+  const center = await vectorFor(secret, secretNear);
+  if (!center) throw new Error('정답 단어를 읽지 못했어요. 새 문제를 내 주세요.');
+  const sims = new Float64Array(words.length);
+  for (let i = 0, v = 0; i < words.length; i++) {
+    let dot = 0;
+    for (let d = 0; d < DIM; d++) dot += center[d] * vectors[v++];
+    sims[i] = dot / SCALE;
   }
-  const { sims, top, ranks } = ranking;
-  const sim = ids.reduce((sum, id) => sum + sims[id], 0) / ids.length;
-  const rank = near ? top.findIndex((i) => sims[i] <= sim) + 1 : ranks.get(ids[0]);
+  const answer = indexOf.get(secret);
+  const top = [...sims.keys()].filter((i) => i !== answer).sort((x, y) => sims[y] - sims[x]).slice(0, TOP);
+  return (ranking = { secret, center, sims, top, ranks: new Map(top.map((i, n) => [i, n + 1])) });
+}
+
+async function guessLocally(current, word, near) {
+  if (word === current.secret) return { known: true, word, correct: true, similarity: 100, rank: null };
+  const { indexOf } = await loadLexicon();
+  const { center, sims, top, ranks } = await rankingOf(current);
+  const id = indexOf.get(word);
+  let sim = sims[id], rank = ranks.get(id);
+  if (id === undefined) {
+    const v = await vectorFor(word, near);
+    if (!v) return { known: false };
+    sim = v.reduce((sum, x, d) => sum + x * center[d], 0);
+    rank = top.findIndex((i) => sims[i] <= sim) + 1; // 순위는 사전 단어로만 매기므로 이 점수가 들어갈 자리를 찾는다
+  }
   return { known: true, ai: !!near, word, correct: false, similarity: Math.round(sim * 10000) / 100, rank: rank || null };
 }
 
@@ -543,7 +571,7 @@ function showImeHint() {
 }
 
 let settingSecret = false;
-let pendingSecret = null; // 단어장에 없어서 한 번 더 입력받는 중인 정답 { word, near }
+let pendingSecret = null; // 사전에 없어서 한 번 더 입력받는 중인 정답 { word, near }
 function showProgress() {
   $('setSecret').disabled = settingSecret;
   $('setSecret').textContent = !settingSecret ? '문제 내기' : lexiconProgress < 100 ? `단어 데이터 받는 중 ${lexiconProgress}%` : '확인 중';
@@ -581,15 +609,18 @@ $('setup').onsubmit = async (e) => {
     let secretNear;
     if (!indexOf.has(word)) {
       if (isEnglish(word)) return retry('영어로 입력됐어요. 한/영 키를 누르고 다시 입력해 주세요.');
-      // 가려진 칸이라 오타를 알 수 없으므로, 단어장에 없는 정답은 두 번 똑같이 입력해야 받는다
+      // 가려진 칸이라 오타를 알 수 없으므로, 사전에 없는 정답은 두 번 똑같이 입력해야 받는다
       if (pendingSecret?.word !== word) {
         pendingSecret = null;
-        setHint('secretHint', '단어장에 없는 단어라 AI가 분석하고 있어요.');
-        const near = await analyzeWord(word);
+        let near;
+        if (!(await extraVector(word))) {
+          setHint('secretHint', '처음 보는 단어라 AI가 분석하고 있어요.');
+          near = await analyzeWord(word);
+          if (game === current && !near.length) return retry('AI도 뜻을 알 수 없는 단어예요. 다른 단어를 입력해 주세요.');
+        }
         if (game !== current) return;
-        if (!near.length) return retry('AI도 뜻을 알 수 없는 단어예요. 다른 단어를 입력해 주세요.');
         pendingSecret = { word, near };
-        return retry('단어장에 없지만 AI가 분석했어요. 오타가 아닌지 똑같이 한 번 더 입력해 주세요.', 'ok');
+        return retry('사전에 없는 단어예요. 오타가 아닌지 똑같이 한 번 더 입력해 주세요.', 'ok');
       }
       secretNear = pendingSecret.near;
     }

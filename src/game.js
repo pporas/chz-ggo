@@ -1,7 +1,7 @@
 // 게임: 번호만 알면 정답이 정해지므로 서버는 진행 상태를 저장하지 않는다.
 import { createHmac } from 'node:crypto';
 import { UserError } from './error.js';
-import { DIM, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from './format.js';
+import { DIM, extraFile, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from './format.js';
 import data from '../public/data/words.json' with { type: 'json' };
 
 const { words, answers } = data;
@@ -63,7 +63,19 @@ export const newGame = (secret) => gameInfo(1 + Math.floor(Math.random() * answe
 
 export const hasWord = (word) => indexOf.has(word);
 
-const score = (x) => Math.round(x * 10000) / 100;
+// 원조 꼬맨틀처럼 사전에 없는 단어도 FastText에 있으면 그 벡터로 계산한다. 없으면 null.
+// 파일이 많아 메모리에 쌓아 두지 않는다.
+async function extraVector(assets, word) {
+  const res = await assets.fetch(new Request(`https://assets.local/data/${extraFile(word)}`));
+  if (!res.ok) return null;
+  const buffer = await res.arrayBuffer();
+  const size = new DataView(buffer).getUint32(0, true);
+  const at = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))).indexOf(word);
+  if (at < 0) return null;
+  const v = new Int8Array(buffer, 4 + size + at * DIM, DIM);
+  const norm = Math.hypot(...v);
+  return Float64Array.from(v, (x) => (x / norm) * SCALE);
+}
 
 function similarity(a, b) {
   let dot = 0;
@@ -71,19 +83,27 @@ function similarity(a, b) {
   return dot / SCALE ** 2;
 }
 
-async function topOf(assets, slot) {
-  const file = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
-  const start = (slot % TOPS_PER_FILE) * TOP;
-  return file.subarray(start, start + TOP);
-}
-
 export async function guess(no, word, secret, assets) {
   const slot = answerSlot(no, secret);
   const answer = answers[slot];
   const id = indexOf.get(word);
-  if (id === undefined) return { known: false };
   if (id === answer) return { known: true, word, correct: true, similarity: 100, rank: null };
-  const sim = similarity(await vectorOf(assets, answer), await vectorOf(assets, id));
-  const rank = (await topOf(assets, slot)).indexOf(id) + 1;
-  return { known: true, word, correct: false, similarity: score(sim), rank: rank || null };
+  const b = id !== undefined ? await vectorOf(assets, id) : /^[가-힣]{1,20}$/.test(word) ? await extraVector(assets, word) : null;
+  if (!b) return { known: false };
+  const a = await vectorOf(assets, answer);
+  const sim = similarity(a, b);
+  const tops = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
+  const top = tops.subarray((slot % TOPS_PER_FILE) * TOP, (slot % TOPS_PER_FILE + 1) * TOP);
+  let rank = top.indexOf(id) + 1;
+  if (id === undefined) {
+    // 순위는 사전 단어로만 매기므로, 이 점수가 들어갈 자리를 이분 탐색으로 찾는다
+    let low = 0, high = TOP;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (similarity(a, await vectorOf(assets, top[mid])) > sim) low = mid + 1;
+      else high = mid;
+    }
+    rank = low < TOP ? low + 1 : 0;
+  }
+  return { known: true, word, correct: false, similarity: Math.round(sim * 10000) / 100, rank: rank || null };
 }

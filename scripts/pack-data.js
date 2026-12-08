@@ -2,9 +2,11 @@
 //  - public/data/words.json: 단어 목록과 정답 후보(단어 번호)
 //  - public/data/v/N.bin: 단어 벡터 (int16, 파일당 VECTORS_PER_FILE개)
 //  - public/data/t/N.bin: 정답별로 가장 가까운 단어 1,000개의 번호 (uint16, 파일당 TOPS_PER_FILE개)
+//  - public/data/x/N.bin: 사전에 없는 단어와 벡터 (src/format.js 참고)
 // Cloudflare Workers는 요청당 CPU 시간이 짧아서 순위를 여기서 미리 계산해 둔다.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { DIM, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from '../src/format.js';
+import { DIM, extraFile, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from '../src/format.js';
+import { pickExtras } from './extra-words.js';
 
 const root = new URL('../', import.meta.url);
 const { words, answers } = JSON.parse(readFileSync(new URL('data/words.json', root), 'utf8'));
@@ -13,7 +15,7 @@ if (words.length > 65535) throw new Error('단어가 너무 많아 uint16 번호
 
 const out = new URL('public/data/', root);
 rmSync(out, { recursive: true, force: true });
-for (const dir of ['v/', 't/']) mkdirSync(new URL(dir, out), { recursive: true });
+for (const dir of ['v/', 't/', 'x/']) mkdirSync(new URL(dir, out), { recursive: true });
 
 function writeChunks(dir, array, chunk) {
   for (let i = 0; i * chunk < array.length; i++) {
@@ -23,6 +25,16 @@ function writeChunks(dir, array, chunk) {
 }
 
 writeChunks('v', Int16Array.from(vectors, (x) => Math.round(x * SCALE)), VECTORS_PER_FILE * DIM);
+
+const extras = JSON.parse(readFileSync(new URL('data/extra.json', root), 'utf8'));
+const extraVectors = readFileSync(new URL('data/extra.bin', root));
+const byFile = Map.groupBy(pickExtras(extras, new Set(words)), (i) => extraFile(extras[i]));
+for (const [path, ids] of byFile) {
+  const names = Buffer.from(JSON.stringify(ids.map((i) => extras[i])));
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(names.length);
+  writeFileSync(new URL(path, out), Buffer.concat([size, names, ...ids.map((i) => extraVectors.subarray(i * DIM, (i + 1) * DIM))]));
+}
 
 const indexOf = new Map(words.map((w, i) => [w, i]));
 const answerIds = answers.map((w) => indexOf.get(w));

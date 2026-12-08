@@ -4,3 +4,12 @@ export const SCALE = 32767; // 벡터 값(-1~1)을 int16으로 저장할 때 곱
 export const TOP = 1000;
 export const VECTORS_PER_FILE = 128;
 export const TOPS_PER_FILE = 64;
+
+// 사전에 없는 단어는 이름으로 파일을 정해 나눠 담는다 (public/index.html에도 같은 계산이 있다).
+// 파일 구조: 단어 목록 JSON의 바이트 수(uint32) + 단어 목록 JSON + 단어별 벡터(int8)
+export const EXTRA_FILES = 1024;
+export function extraFile(word) {
+  let h = 0;
+  for (let i = 0; i < word.length; i++) h = (Math.imul(h, 31) + word.charCodeAt(i)) >>> 0;
+  return `x/${h % EXTRA_FILES}.bin`;
+}

@@ -12,7 +12,7 @@
     // 로그인 확인이 필요한 첫 화면은 정적 파일보다 worker.js가 먼저 받는다
     "run_worker_first": ["/"]
   },
-  // 단어장에 없는 단어를 풀이하는 AI (무료 한도를 넘으면 그날은 분석만 멈춘다)
+  // 처음 보는 단어를 풀이하는 AI (무료 한도를 넘으면 그날은 분석만 멈춘다)
   "ai": { "binding": "AI" },
   // 오늘 쓴 AI 사용량을 세는 저장소
   "durable_objects": { "bindings": [{ "name": "AI_USAGE", "class_name": "AiUsage" }] },

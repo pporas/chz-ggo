@@ -1,4 +1,4 @@
-// 스트리머 모드에서 단어장에 없는 단어를 Cloudflare Workers AI가 단어장에 있는 비슷한 말들로 풀이한다.
+// 스트리머 모드에서 사전에도 FastText에도 없는 단어를 Cloudflare Workers AI가 단어장에 있는 비슷한 말들로 풀이한다.
 import { UserError } from './error.js';
 import { hasWord } from './game.js';
 
@@ -74,7 +74,7 @@ async function ask(ai, word, aiUsage) {
 export async function analyze(ai, word, aiUsage) {
   if (!/^[가-힣]{2,20}$/.test(word)) return [];
   if (cache.has(word)) return cache.get(word);
-  if (!ai || Date.now() < pausedUntil) throw new UserError('단어장에 없는 단어예요. 지금은 AI 분석을 쓸 수 없어요.', 503);
+  if (!ai || Date.now() < pausedUntil) throw new UserError('처음 보는 단어예요. 지금은 AI 분석을 쓸 수 없어요.', 503);
   let text;
   try {
     text = await ask(ai, word, aiUsage);
