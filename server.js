@@ -98,11 +98,14 @@ async function chatInfo(channelId) {
 // ── 치지직 로그인 (OAuth) ──
 // 로그인해야 게임을 할 수 있다. 치지직 토큰은 저장하지 않고, 채널 정보를 서명한 쿠키로 로그인을 유지한다.
 
-const SESSION_SECONDS = 30 * 86400;
+// 쿠키는 브라우저를 닫으면 지워지고, 열어 둬도 하루가 지나면 만료된다.
+const SESSION_SECONDS = 86400;
 
+// maxAge를 생략하면 브라우저를 닫을 때 지워지는 쿠키가 된다
 function cookie(name, value, maxAge) {
+  const age = maxAge === undefined ? '' : `; Max-Age=${maxAge}`;
   const secure = callback.protocol === 'https:' ? '; Secure' : '';
-  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+  return `${name}=${encodeURIComponent(value)}; Path=/${age}; HttpOnly; SameSite=Lax${secure}`;
 }
 
 function readCookie(req, name) {
@@ -114,7 +117,7 @@ function readCookie(req, name) {
   }
 }
 
-const sign = (payload) => createHmac('sha256', CLIENT_SECRET).update(`chz-ggo session:${payload}`).digest();
+const sign = (payload) => createHmac('sha256', CLIENT_SECRET).update(`chz-ggo session v2:${payload}`).digest();
 
 function createSession(user) {
   const payload = Buffer.from(JSON.stringify({ ...user, expires: Date.now() + SESSION_SECONDS * 1000 })).toString('base64url');
@@ -166,7 +169,7 @@ async function finishLogin(req, url, redirect) {
   if (!loginEnabled || !code || !state || state !== readCookie(req, 'state')) return redirect('/login?error=failed', [clearState]);
   try {
     const user = await fetchUser(code, state);
-    redirect('/', [clearState, cookie('user', createSession(user), SESSION_SECONDS)]);
+    redirect('/?login=ok', [clearState, cookie('user', createSession(user))]);
   } catch (e) {
     console.warn('치지직 로그인 실패:', e.message);
     redirect('/login?error=failed', [clearState]);
@@ -206,7 +209,6 @@ createServer(async (req, res) => {
     }
     const user = currentUser(req);
     if (url.pathname === '/' && !user) return redirect('/login');
-    if (url.pathname === '/login' && user) return redirect('/');
     if (Object.hasOwn(pages, url.pathname)) return send(200, 'text/html', readFileSync(new URL(pages[url.pathname], import.meta.url)));
     if (!Object.hasOwn(routes, url.pathname)) throw new UserError('없는 주소예요.', 404);
     if (!user) throw new UserError('로그인이 필요해요.', 401);

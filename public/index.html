@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>꼬맨틀 - 치지직 채팅 버전</title>
+<script>
+// 주소를 새로 열면 로그인 페이지부터 시작한다. 로그인한 탭에서 새로고침할 때만 이어서 한다.
+if (new URLSearchParams(location.search).get('login') === 'ok') {
+  sessionStorage.setItem('loggedIn', '1');
+  history.replaceState(null, '', '/');
+} else if (!sessionStorage.getItem('loggedIn')) {
+  location.replace('/login');
+}
+</script>
 <style>
   :root { --ink: #2e2820; --soft: #6b5f4d; --line: #d3c6ab; --paper: #fbf6ea; --mark: #f3dc9a; --cover: #5a3820; --red: #a3271c; --row: 36px; }
   * { box-sizing: border-box; }
@@ -382,6 +391,7 @@ $('logout').onclick = async () => {
     const res = await fetch('/logout', { method: 'POST' });
     if (!res.ok) throw new Error();
   } catch { return showError(new Error('로그아웃하지 못했어요.')); }
+  sessionStorage.removeItem('loggedIn');
   location.href = '/login';
 };
 
