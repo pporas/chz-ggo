@@ -83,7 +83,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #modeButton { margin-left: auto; }
   #hint { width: 72px; padding-inline: 0; } /* 힌트를 켜도 옆 버튼이 밀리지 않게 */
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
-  .actions .asking, .actions .asking:hover:enabled { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
+  .actions .asking, .actions .asking:hover:enabled { border-color: var(--button); background: var(--button); color: #f6f0e2; font-weight: 700; }
   .actions .asking { padding-inline: 0; }
   .left .folio { margin-top: 0; }
 
@@ -120,14 +120,15 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #secret { position: absolute; inset: 0; opacity: 0; cursor: text; }
   #secretCover { display: flex; align-items: center; height: 100%; color: #857863; font-size: 22px; pointer-events: none; }
   .censor { position: relative; top: .16em; color: var(--ink); font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: .12em; }
-  /* 정답 칸을 누르면 '입력 중' 표시와 깜빡이는 커서를 보여 준다 (진짜 커서는 입력칸과 함께 투명하다) */
-  .typing { margin-left: 8px; padding: 1px 8px; border-radius: 3px; background: var(--red); color: #fff; font-size: 12px; visibility: hidden; }
-  #setup:has(#secret:focus) .typing { visibility: visible; }
+  /* 정답 칸을 누르면 깜빡이는 커서를 보여 준다 (진짜 커서는 입력칸과 함께 투명하다) */
   .line:focus-within #secretCover::after { content: ""; width: 2px; height: 28px; background: var(--red); animation: blink 1s steps(1) infinite; }
   .line:focus-within #secretCover:not(:has(.censor))::after { order: -1; margin-right: 6px; }
   @keyframes blink { 50% { opacity: 0; } }
   #secretRow { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 12px; border-bottom: 2px solid var(--ink); font-size: 24px; font-weight: 800; }
-  #secretRow small { color: var(--soft); font-size: 15px; font-weight: 400; }
+  #secretShown { flex: none; }
+  #topicShown { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: auto; }
+  #topicShown span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #secretRow small { flex: none; color: var(--soft); font-size: 15px; font-weight: 400; }
 
   /* 사전 옆면의 자음 색인. 방금 추측한 낱말의 첫 자음이 튀어나온다 */
   #tabs { position: absolute; top: 40px; bottom: 40px; left: 100%; display: flex; flex-direction: column; gap: 3px; width: 34px; }
@@ -177,9 +178,9 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     </form>
     <form id="setup" hidden autocomplete="off">
       <label for="topic">주제</label>
-      <div class="line"><input id="topic" lang="ko" placeholder="주제를 적어 주세요" autocomplete="off" spellcheck="false"></div>
+      <div class="line"><input id="topic" lang="ko" placeholder="주제를 적어 주세요" maxlength="20" autocomplete="off" spellcheck="false"></div>
       <p class="hint">주제는 방송에 보여요. 정답은 아래 칸에 쳐 주세요.</p>
-      <label for="secret">정답 단어<span class="typing" aria-hidden="true">입력 중</span></label>
+      <label for="secret">정답 단어</label>
       <div class="line">
         <div id="secretCover" aria-hidden="true"></div>
         <input id="secret" lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -187,7 +188,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
       <p class="hint" id="secretHint" role="status"></p>
       <button id="setSecret">문제 내기</button>
     </form>
-    <div id="secretRow" hidden><small>정답</small><span id="secretShown"></span></div>
+    <div id="secretRow" hidden><small>정답</small><span id="secretShown"></span><span id="topicShown"><small>주제</small><span></span></span></div>
     <p id="message" role="alert"></p>
     <div class="stage" id="stage">
       <p id="waiting">첫 낱말을 기다리고 있어요.</p>
@@ -243,7 +244,7 @@ async function api(path, params = {}) {
 }
 
 // ── 게임 ──
-// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, secretNear(AI가 풀이한 정답일 때), ... }. 공통: guesses, latest, result, hint(알려 준 글자 수)
+// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, secretNear(AI가 풀이한 정답일 때), topic, ... }. 공통: guesses, latest, result, hint(알려 준 글자 수)
 let game = null;
 let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
 let renderQueued = false;
@@ -401,6 +402,8 @@ function render() {
   $('secretRow').hidden = !streamer || !secret;
   if (secret) {
     $('secretShown').replaceChildren(game.result ? secret : censored(secret));
+    $('topicShown').hidden = !game.topic;
+    $('topicShown').title = $('topicShown').lastElementChild.textContent = game.topic ?? '';
   }
   renderLatest();
   const sorted = [...game.guesses].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_ROWS);
@@ -654,9 +657,10 @@ $('setup').onsubmit = async (e) => {
       }
       secretNear = pendingSecret.near;
     }
+    const topic = $('topic').value.trim();
     $('topic').value = '';
     ranking = null;
-    startGame({ ...current, secret: word, secretNear });
+    startGame({ ...current, secret: word, secretNear, topic });
   } catch (err) {
     setHint('secretHint', err.message, 'bad');
   } finally {
