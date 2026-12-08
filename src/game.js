@@ -61,19 +61,29 @@ export function gameInfo(no, secret) {
 
 export const newGame = (secret) => gameInfo(1 + Math.floor(Math.random() * answers.length), secret);
 
+export const hasWord = (word) => indexOf.has(word);
+
+const score = (x) => Math.round(x * 10000) / 100;
+
+function similarity(a, b) {
+  let dot = 0;
+  for (let d = 0; d < DIM; d++) dot += a[d] * b[d];
+  return dot / SCALE ** 2;
+}
+
+async function topOf(assets, slot) {
+  const file = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
+  const start = (slot % TOPS_PER_FILE) * TOP;
+  return file.subarray(start, start + TOP);
+}
+
 export async function guess(no, word, secret, assets) {
   const slot = answerSlot(no, secret);
   const answer = answers[slot];
-  const id = indexOf.get(word.normalize('NFC'));
+  const id = indexOf.get(word);
   if (id === undefined) return { known: false };
-  if (id === answer) return { known: true, word: words[id], correct: true, similarity: 100, rank: null };
-
-  const a = await vectorOf(assets, answer);
-  const b = await vectorOf(assets, id);
-  let dot = 0;
-  for (let d = 0; d < DIM; d++) dot += a[d] * b[d];
-  const tops = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
-  const start = (slot % TOPS_PER_FILE) * TOP;
-  const rank = tops.subarray(start, start + TOP).indexOf(id) + 1;
-  return { known: true, word: words[id], correct: false, similarity: Math.round((dot / SCALE ** 2) * 10000) / 100, rank: rank || null };
+  if (id === answer) return { known: true, word, correct: true, similarity: 100, rank: null };
+  const sim = similarity(await vectorOf(assets, answer), await vectorOf(assets, id));
+  const rank = (await topOf(assets, slot)).indexOf(id) + 1;
+  return { known: true, word, correct: false, similarity: score(sim), rank: rank || null };
 }

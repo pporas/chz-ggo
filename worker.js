@@ -3,5 +3,5 @@ import { handle } from './src/app.js';
 
 export default {
   fetch: (request, env) =>
-    handle(request, { ASSETS: env.ASSETS, CHZZK_CLIENT_ID: env.CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET: env.CHZZK_CLIENT_SECRET }),
+    handle(request, { ASSETS: env.ASSETS, AI: env.AI, CHZZK_CLIENT_ID: env.CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET: env.CHZZK_CLIENT_SECRET }),
 };

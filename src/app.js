@@ -1,6 +1,7 @@
 // 요청 처리. 로컬(server.js)과 Cloudflare Workers(worker.js)가 함께 쓴다.
 import { Buffer } from 'node:buffer';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { analyze } from './analyze.js';
 import { chatInfo, fetchUser } from './chzzk.js';
 import { UserError } from './error.js';
 import { answerOf, gameInfo, guess, newGame } from './game.js';
@@ -85,12 +86,14 @@ const routes = {
   '/api/me': ({ user }) => ({ user }),
   '/api/new': ({ secret }) => newGame(secret),
   '/api/game': ({ no, secret }) => gameInfo(no, secret),
-  '/api/guess': ({ no, query, secret, assets }) => guess(no, query.get('word') ?? '', secret, assets),
+  '/api/guess': ({ no, word, secret, assets }) => guess(no, word, secret, assets),
+  // 스트리머 모드에서 단어장에 없는 단어를 AI로 풀이한다. 점수는 브라우저가 계산한다.
+  '/api/analyze': async ({ word, ai }) => ({ near: await analyze(ai, word) }),
   '/api/answer': ({ no, secret }) => ({ answer: answerOf(no, secret) }),
   '/api/chat': ({ user }) => chatInfo(user.channelId),
 };
 
-/** env: CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET, CHZZK_REDIRECT_URI(선택), ASSETS(public 폴더) */
+/** env: CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET, CHZZK_REDIRECT_URI(선택), ASSETS(public 폴더), AI(선택, Workers AI) */
 export async function handle(request, env) {
   try {
     const url = new URL(request.url);
@@ -110,7 +113,15 @@ export async function handle(request, env) {
     const user = currentUser(config, request);
     if (!user) throw new UserError('로그인이 필요해요.', 401);
     const query = url.searchParams;
-    return json(200, await routes[path]({ user, query, no: Number(query.get('no')), secret: config.clientSecret, assets: env.ASSETS }));
+    const context = {
+      user,
+      no: Number(query.get('no')),
+      word: (query.get('word') ?? '').trim().normalize('NFC'),
+      secret: config.clientSecret,
+      assets: env.ASSETS,
+      ai: env.AI,
+    };
+    return json(200, await routes[path](context));
   } catch (e) {
     if (e instanceof UserError) return json(e.status, { error: e.message });
     console.error(e);

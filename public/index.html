@@ -90,6 +90,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   /* 순위가 높을수록 형광펜을 길게 칠한다 */
   td:nth-child(4) { background: linear-gradient(90deg, var(--mark) var(--near, 0%), transparent var(--near, 0%)) center / 100% 70% no-repeat; }
   tr.now td { background-color: #efe4ca; }
+  .ai { margin: 0 0 0 6px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 3px; color: var(--soft); font-size: 11px; font-weight: 700; vertical-align: middle; }
   .empty { padding: 40px 0; color: var(--soft); text-align: center; }
 
   /* 스트리머 모드: 같은 사전을 짙은 초록 표지로 바꾼다 */
@@ -106,10 +107,11 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #setup .hint.bad { color: var(--red); }
   #setup button { align-self: flex-start; padding: 9px 24px; background: var(--button); color: #f6f0e2; font-weight: 700; }
   #setup button:hover:enabled { filter: brightness(1.25); background: var(--button); }
-  /* 정답 칸: 비밀번호 칸은 한글 입력이 막히므로, 일반 입력칸을 투명하게 깔고 길이가 늘 같은 가림막만 보여 준다 */
+  /* 정답 칸: 비밀번호 칸은 한글 입력이 막히므로, 일반 입력칸을 투명하게 깔고 글자마다 *로 바꿔 보여 준다 */
   #secret { position: absolute; inset: 0; opacity: 0; cursor: text; }
   #secretCover { display: flex; align-items: center; height: 100%; color: #857863; font-size: 22px; pointer-events: none; }
-  .censor { display: inline-block; width: 170px; height: 28px; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--ink) 0 8px, #4a4032 8px 16px); vertical-align: middle; }
+  .censor { position: relative; top: .16em; color: var(--ink); font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: .12em; }
+  .line:focus-within .censor { border-right: 2px solid var(--red); } /* 입력 위치 표시 */
   #secretRow { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 12px; border-bottom: 2px solid var(--ink); font-size: 24px; font-weight: 800; }
   #secretRow small { color: var(--soft); font-size: 15px; font-weight: 400; }
 
@@ -225,7 +227,7 @@ async function api(path, params = {}) {
 }
 
 // ── 게임 ──
-// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, ... }. 공통: guesses, latest, result
+// 일반 게임은 { no, id, ... }, 스트리머 모드는 { streamer: true, secret, secretNear(단어장에 없는 정답일 때), ... }. 공통: guesses, latest, result
 let game = null;
 let seen = new Set();  // 이번 게임에서 이미 확인한 단어 (사전에 없는 단어 포함)
 let renderQueued = false;
@@ -267,7 +269,14 @@ async function submit(word, nickname) {
   seen.add(word);
   let r;
   try {
-    r = current.streamer ? await guessLocally(current.secret, word) : await api('guess', { no: current.no, word });
+    r = current.streamer ? await guessLocally(current, word) : await api('guess', { no: current.no, word });
+    // 스트리머 모드에서만 단어장에 없는 단어를 AI로 추정한다
+    if (current.streamer && !r.known && /^[가-힣]{2,20}$/.test(word)) {
+      r = await queueAi(async () => {
+        if (game !== current || current.result) return r;
+        return guessLocally(current, word, (await api('analyze', { word })).near);
+      });
+    }
   } catch (e) {
     if (game === current) seen.delete(word);
     if (manual) $('message').textContent = e.message;
@@ -278,11 +287,27 @@ async function submit(word, nickname) {
     if (manual) $('message').textContent = `'${word}'은(는) 알 수 없는 단어예요.`;
     return;
   }
-  const entry = { n: current.guesses.length + 1, word: r.word, similarity: r.similarity, rank: r.rank, correct: r.correct, nickname };
+  const entry = { n: current.guesses.length + 1, word: r.word, similarity: r.similarity, rank: r.rank, correct: r.correct, ai: !!r.ai, nickname };
   current.guesses.push(entry);
   current.latest = entry;
   if (r.correct) current.result = { answer: r.word, nickname };
   update();
+}
+
+// AI 분석은 한 번에 2개씩만 하고, 너무 밀리면 새 요청을 버린다 (나중에 다시 말하면 분석한다)
+const aiWaiting = [];
+let aiRunning = 0;
+async function queueAi(task) {
+  if (aiRunning >= 2) {
+    if (aiWaiting.length >= 20) throw new Error('AI 분석이 밀려 있어요. 잠시 후 다시 시도해 주세요.');
+    await new Promise((resolve) => aiWaiting.push(resolve));
+  } else aiRunning++;
+  try {
+    return await task();
+  } finally {
+    if (aiWaiting.length) aiWaiting.shift()(); // 자리를 다음 차례에 넘긴다
+    else aiRunning--;
+  }
 }
 
 // 채팅이 몰려도 화면은 한 프레임에 한 번만 그린다
@@ -294,6 +319,12 @@ function update() {
 
 const rankText = (g) => (g.correct ? '정답!' : g.rank ? `${g.rank}위` : '1000위 밖');
 
+// 글자마다 *로 가린다
+const censored = (text) => Object.assign(document.createElement('span'), { className: 'censor', textContent: '*'.repeat([...text].length) });
+
+// AI가 추정한 점수라는 표시
+const aiTag = () => Object.assign(document.createElement('span'), { className: 'ai', textContent: 'AI', title: '단어장에 없어 AI가 추정한 점수예요' });
+
 function row(g) {
   const tr = document.createElement('tr');
   for (const text of [g.n, g.word, g.similarity.toFixed(2), rankText(g), g.nickname]) {
@@ -302,6 +333,7 @@ function row(g) {
     td.title = text;
     tr.append(td);
   }
+  if (g.ai) tr.children[1].append(aiTag());
   const near = g.correct ? 100 : g.rank ? (1001 - g.rank) / 10 : 0;
   tr.children[3].style.setProperty('--near', `${near}%`);
   tr.classList.toggle('now', g.word === game.latest?.word);
@@ -324,7 +356,7 @@ function renderLatest() {
   [...$('tabs').children].forEach((tab) => tab.classList.toggle('on', tab.textContent === initial));
   if (!g) return;
   const part = (name) => box.querySelector(`.${name}`);
-  part('nth').textContent = `${g.n}번째 추측`;
+  part('nth').replaceChildren(`${g.n}번째 추측`, ...(g.ai ? [aiTag(), ' 단어장에 없어 AI가 추정했어요'] : []));
   part('word').textContent = g.word;
   part('word').style.setProperty('--len', g.word.length);
   part('score').textContent = g.similarity.toFixed(2);
@@ -349,8 +381,7 @@ function render() {
   $('waiting').textContent = streamer ? '채팅에 !단어를 입력해 맞혀 보세요.' : '첫 낱말을 기다리고 있어요.';
   $('secretRow').hidden = !streamer || !secret;
   if (secret) {
-    const censor = Object.assign(document.createElement('span'), { className: 'censor' });
-    $('secretShown').replaceChildren(game.result ? secret : censor);
+    $('secretShown').replaceChildren(game.result ? secret : censored(secret));
   }
   renderLatest();
   const sorted = [...game.guesses].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_ROWS);
@@ -455,24 +486,33 @@ function loadLexicon() {
   return lexicon;
 }
 
-async function guessLocally(secret, word) {
-  const { words, vectors, indexOf } = await loadLexicon();
-  const id = indexOf.get(word);
-  if (id === undefined) return { known: false };
+// near: 단어장에 없는 단어일 때 AI가 고른 비슷한 말들. 점수는 그 말들의 평균으로 추정한다.
+async function guessLocally({ secret, secretNear }, word, near) {
   if (word === secret) return { known: true, word, correct: true, similarity: 100, rank: null };
+  const { words, vectors, indexOf } = await loadLexicon();
+  const ids = (near ?? [word]).map((w) => indexOf.get(w)).filter((id) => id !== undefined);
+  if (!ids.length) return { known: false };
   if (ranking?.secret !== secret) {
-    const answer = indexOf.get(secret);
-    const a = vectors.subarray(answer * DIM, (answer + 1) * DIM);
+    const center = new Float64Array(DIM);
+    const base = secretNear ?? [secret];
+    for (const w of base) {
+      const start = indexOf.get(w) * DIM;
+      for (let d = 0; d < DIM; d++) center[d] += vectors[start + d] / base.length;
+    }
     const sims = new Float64Array(words.length);
     for (let i = 0, v = 0; i < words.length; i++) {
       let dot = 0;
-      for (let d = 0; d < DIM; d++) dot += a[d] * vectors[v++];
+      for (let d = 0; d < DIM; d++) dot += center[d] * vectors[v++];
       sims[i] = dot / SCALE ** 2;
     }
-    const near = [...sims.keys()].filter((i) => i !== answer).sort((x, y) => sims[y] - sims[x]).slice(0, TOP);
-    ranking = { secret, sims, ranks: new Map(near.map((i, n) => [i, n + 1])) };
+    const answer = indexOf.get(secret);
+    const top = [...sims.keys()].filter((i) => i !== answer).sort((x, y) => sims[y] - sims[x]).slice(0, TOP);
+    ranking = { secret, sims, top, ranks: new Map(top.map((i, n) => [i, n + 1])) };
   }
-  return { known: true, word, correct: false, similarity: Math.round(ranking.sims[id] * 10000) / 100, rank: ranking.ranks.get(id) ?? null };
+  const { sims, top, ranks } = ranking;
+  const sim = ids.reduce((sum, id) => sum + sims[id], 0) / ids.length;
+  const rank = near ? top.findIndex((i) => sims[i] <= sim) + 1 : ranks.get(ids[0]);
+  return { known: true, ai: !!near, word, correct: false, similarity: Math.round(sim * 10000) / 100, rank: rank || null };
 }
 
 function setHint(id, text, kind = '') {
@@ -484,7 +524,7 @@ const isEnglish = (text) => /[a-z]/i.test(text);
 
 function showSecretCover() {
   const { value } = $('secret');
-  $('secretCover').replaceChildren(value ? Object.assign(document.createElement('span'), { className: 'censor' }) : '입력해도 보이지 않아요');
+  $('secretCover').replaceChildren(value ? censored(value) : '입력하면 *로 가려져요');
   if (isEnglish(value)) setHint('secretHint', '영어가 섞여 있어요. 지우고 한/영 키를 눌러 주세요.', 'bad');
   else setHint('secretHint', value ? '입력한 내용을 가렸어요.' : '');
 }
@@ -498,13 +538,15 @@ function showImeHint() {
 }
 
 let settingSecret = false;
+let pendingSecret = null; // 단어장에 없어서 한 번 더 입력받는 중인 정답 { word, near }
 function showProgress() {
   $('setSecret').disabled = settingSecret;
-  $('setSecret').textContent = settingSecret ? `단어 데이터 받는 중 ${lexiconProgress}%` : '문제 내기';
+  $('setSecret').textContent = !settingSecret ? '문제 내기' : lexiconProgress < 100 ? `단어 데이터 받는 중 ${lexiconProgress}%` : '확인 중';
 }
 
 function openSetup() {
   $('imeTest').value = $('secret').value = '';
+  pendingSecret = null;
   showImeHint();
   showSecretCover();
   startGame({ streamer: true, secret: null, guesses: [], latest: null, result: null });
@@ -527,16 +569,30 @@ $('setup').onsubmit = async (e) => {
     if (game !== current) return;
     $('secret').value = '';
     showSecretCover();
-    if (!indexOf.has(word)) {
-      const reason = isEnglish(word) ? '영어로 입력됐어요. 한/영 키를 누르고' : '단어장에 없는 단어예요.';
-      setHint('secretHint', `${reason} 다시 입력해 주세요.`, 'bad');
+    const retry = (text, kind = 'bad') => {
+      setHint('secretHint', text, kind);
       $('secret').focus();
-      return;
+    };
+    let secretNear;
+    if (!indexOf.has(word)) {
+      if (isEnglish(word)) return retry('영어로 입력됐어요. 한/영 키를 누르고 다시 입력해 주세요.');
+      // 가려진 칸이라 오타를 알 수 없으므로, 단어장에 없는 정답은 두 번 똑같이 입력해야 받는다
+      if (pendingSecret?.word !== word) {
+        pendingSecret = null;
+        setHint('secretHint', '단어장에 없는 단어라 AI가 분석하고 있어요.');
+        const { near } = await api('analyze', { word });
+        if (game !== current) return;
+        if (!near.length) return retry('AI도 뜻을 알 수 없는 단어예요. 다른 단어를 입력해 주세요.');
+        pendingSecret = { word, near };
+        return retry('단어장에 없지만 AI가 분석했어요. 오타가 아닌지 똑같이 한 번 더 입력해 주세요.', 'ok');
+      }
+      secretNear = pendingSecret.near;
     }
     $('imeTest').value = '';
-    startGame({ ...current, secret: word });
+    ranking = null;
+    startGame({ ...current, secret: word, secretNear });
   } catch (err) {
-    showError(err);
+    setHint('secretHint', err.message, 'bad');
   } finally {
     settingSecret = false;
     showProgress();
