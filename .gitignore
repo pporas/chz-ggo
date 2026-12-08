@@ -3,3 +3,6 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
+# 참고용 자료 (배경 원본만 올린다)
+/자료/*
+!/자료/background*.png
