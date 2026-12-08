@@ -80,11 +80,12 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: translateY(-12%) rotate(-12deg); }
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  #modeButton { margin-left: auto; }
-  #hint { width: 72px; padding-inline: 0; } /* 힌트를 켜도 옆 버튼이 밀리지 않게 */
+  /* 폭을 고정해 글자나 모드가 바뀌어도 버튼이 같은 자리에 있게 한다 */
+  .actions button { width: 98px; padding-inline: 0; }
+  .actions #hint { width: 72px; }
+  .actions #modeButton { width: 127px; margin-left: auto; }
   #hint.shown { border-color: transparent; background: var(--mark); font-weight: 700; opacity: 1; }
   .actions .asking, .actions .asking:hover:enabled { border-color: var(--button); background: var(--button); color: #f6f0e2; font-weight: 700; }
-  .actions .asking { padding-inline: 0; }
   .left .folio { margin-top: 0; }
 
   /* 목록이 면을 넘치면 이 안에서만 휠로 스크롤한다 */
@@ -126,7 +127,7 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   @keyframes blink { 50% { opacity: 0; } }
   #secretRow { display: flex; align-items: center; gap: 14px; min-height: 54px; margin-top: 12px; border-bottom: 2px solid var(--ink); font-size: 24px; font-weight: 800; }
   #secretShown { flex: none; }
-  #topicShown { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: auto; }
+  #topicShown { display: flex; align-items: center; gap: 14px; min-width: 0; margin: 0 10% 0 auto; }
   #topicShown span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #secretRow small { flex: none; color: var(--soft); font-size: 15px; font-weight: 400; }
 
@@ -135,7 +136,14 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #tabs span { flex: 1; display: grid; place-items: center; width: 24px; border-radius: 0 5px 5px 0; background: var(--tab); color: #fbf6ea; font-size: 13px; font-weight: 700; transition: width .2s; }
   #tabs .on { width: 34px; background: var(--red); }
 
+  @media (max-width: 1180px) {
+    .actions { gap: 6px; }
+    .actions button { width: 72px; font-size: 13px; }
+    .actions #hint { width: 48px; }
+    .actions #modeButton { width: 92px; }
+  }
   @media (max-width: 900px) {
+    #topicShown { margin-right: 0; }
     body { height: auto; min-height: 100vh; padding: 12px 12px 28px; }
     .book { grid-template-columns: minmax(0, 1fr); max-height: none; padding: 8px; background: var(--cover); }
     .page { padding: 18px 18px 14px; border-radius: 3px; background-image: none; box-shadow: none; }
@@ -145,7 +153,6 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
     .field input { font-size: 20px; }
     .stage { min-height: 210px; }
     .streamer h1::after { font-size: 13px; }
-    .actions button { padding: 7px 12px; }
     #latest .word { margin-bottom: 12px; font-size: min(72px, calc((100cqw - var(--stamp, 0px)) / var(--len, 2))); }
     #latest dl div { padding: 8px 12px; }
     #latest dd { font-size: 18px; }
@@ -390,7 +397,7 @@ function render() {
   if (streamer && !document.body.classList.contains('streamer')) showAiLeft(); // 스트리머 모드로 들어올 때
   document.body.classList.toggle('streamer', !!streamer);
   $('gameNo').textContent = streamer ? '스트리머가 낸 문제' : `${game.no}번째 문제`;
-  $('folioLeft').textContent = streamer ? '' : game.no * 2;
+  $('folioLeft').textContent = streamer ? '\u00a0' : game.no * 2;
   $('folioRight').textContent = streamer ? '' : game.no * 2 + 1;
   $('guessForm').hidden = !!streamer;
   $('setup').hidden = !streamer || !!secret;
@@ -441,13 +448,11 @@ function askOnButton(button, texts, needsAsk, action) {
     askedAt = 0;
     button.textContent = texts()[0];
     button.classList.remove('asking');
-    button.style.width = '';
   };
   button.refresh = () => { if (!askedAt) button.textContent = texts()[0]; };
   button.onclick = () => {
     if (!askedAt && needsAsk()) {
       askedAt = Date.now();
-      button.style.width = `${button.getBoundingClientRect().width}px`; // 글자가 바뀌어도 옆 버튼이 밀리지 않게
       button.textContent = texts()[1];
       button.classList.add('asking');
       timer = setTimeout(reset, 4000);
@@ -477,7 +482,7 @@ $('hint').onclick = async () => {
   }
 };
 
-askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말요?'] : ['포기하기', '정말요?']), () => true, async () => {
+askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '공개할까요?'] : ['포기하기', '포기할까요?']), () => true, async () => {
   const current = game;
   if (!current || current.result) return;
   const { answer } = current.streamer ? { answer: current.secret } : await api('answer', { no: current.no });
@@ -486,7 +491,7 @@ askOnButton($('giveUp'), () => (game?.streamer ? ['정답 공개', '정말요?']
   update();
 });
 // 게임이 끝난 뒤에는 묻지 않고 바로 시작한다
-askOnButton($('newGame'), () => (game?.streamer ? ['새 문제', '정말요?'] : ['새 게임', '정말요?']), () => game && !game.result, async () => {
+askOnButton($('newGame'), () => (game?.streamer ? ['새 문제', '바꿀까요?'] : ['새 게임', '시작할까요?']), () => game && !game.result, async () => {
   $('newGame').disabled = true; // 두 번 눌러도 한 번만 시작한다
   try {
     if (game?.streamer) openSetup();
