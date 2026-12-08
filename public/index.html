@@ -74,10 +74,10 @@ if (new URLSearchParams(location.search).get('login') === 'ok') {
   #latest mark { padding: 0 6px; background: var(--mark); color: inherit; }
   #latest.win { --stamp: 116px; }
   #latest.win .by { font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
-  /* 정답 도장: 아래쪽이 표의 윗선에 닿게 찍는다 */
+  /* 정답 도장: 표의 윗선에서 도장 크기의 12%만큼 띄워 찍는다 */
   #latest dl { position: relative; }
   #latest.win dl::after { content: "정답"; position: absolute; bottom: calc(100% + 6px); right: 0; display: grid; place-items: center; width: 104px; height: 104px; border: 5px double var(--red); border-radius: 50%;
-    background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: rotate(-12deg); }
+    background: #fbf6eacc; color: var(--red); font-size: 32px; font-weight: 800; transform: translateY(-12%) rotate(-12deg); }
   #result { margin-top: 12px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   #modeButton { margin-left: auto; }
