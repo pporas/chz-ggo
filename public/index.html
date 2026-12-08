@@ -248,7 +248,8 @@ function startGame(next) {
   update();
 }
 
-const persist = () => save(game.streamer ? 'streamerGame' : 'game', game);
+const STREAMER_GAME = 'streamerGame2'; // 점수 계산을 바꿀 때 숫자를 올려 예전 점수와 섞이지 않게 한다
+const persist = () => save(game.streamer ? STREAMER_GAME : 'game', game);
 
 async function newGame() {
   startGame({ ...(await api('new')), guesses: [], latest: null, result: null });
@@ -276,7 +277,7 @@ async function submit(word, nickname) {
   let r;
   try {
     r = current.streamer ? await guessLocally(current, word) : await api('guess', { no: current.no, word });
-    // 스트리머 모드에서만 사전에도 FastText에도 없는 단어를 AI로 추정한다
+    // 스트리머 모드에서만 사전에도 추가 단어 데이터에도 없는 단어를 AI로 추정한다
     if (current.streamer && !r.known && /^[가-힣]{2,20}$/.test(word)) {
       r = await queueAi(async () => {
         if (game !== current || current.result) return r;
@@ -493,7 +494,7 @@ function loadLexicon() {
   return lexicon;
 }
 
-// 사전에 없는 단어의 FastText 벡터. 없으면 null. (파일 이름과 구조는 src/format.js와 같다)
+// 사전에 없는 단어의 벡터. 없으면 null. (파일 이름과 구조는 src/format.js와 같다)
 async function extraVector(word) {
   if (!/^[가-힣]{1,20}$/.test(word)) return null;
   let h = 0;
@@ -507,14 +508,15 @@ async function extraVector(word) {
   return Float64Array.from(v, (x) => x / norm);
 }
 
-// 단어의 벡터. near(AI가 고른 비슷한 말들)가 있으면 그 평균으로 대신한다.
+// 단어의 벡터. near(AI가 고른 비슷한 말들)가 있으면 그 평균 방향으로 대신한다.
 async function vectorFor(word, near) {
   const { vectors, indexOf } = await loadLexicon();
   const ids = (near ?? [word]).map((w) => indexOf.get(w)).filter((id) => id !== undefined);
   if (!ids.length) return near ? null : extraVector(word);
   const mean = new Float64Array(DIM);
-  for (const id of ids) for (let d = 0; d < DIM; d++) mean[d] += vectors[id * DIM + d] / SCALE / ids.length;
-  return mean;
+  for (const id of ids) for (let d = 0; d < DIM; d++) mean[d] += vectors[id * DIM + d];
+  const norm = Math.hypot(...mean);
+  return mean.map((x) => x / norm);
 }
 
 async function rankingOf({ secret, secretNear }) {
@@ -533,6 +535,9 @@ async function rankingOf({ secret, secretNear }) {
   return (ranking = { secret, center, sims, top, ranks: new Map(top.map((i, n) => [i, n + 1])) });
 }
 
+// 1위를 99점으로 맞춘 점수 (src/format.js와 같다)
+const scoreOf = (similarity, best) => Math.round(Math.min(99, (similarity / best) * 99) * 100) / 100;
+
 async function guessLocally(current, word, near) {
   if (word === current.secret) return { known: true, word, correct: true, similarity: 100, rank: null };
   const { indexOf } = await loadLexicon();
@@ -545,7 +550,7 @@ async function guessLocally(current, word, near) {
     sim = v.reduce((sum, x, d) => sum + x * center[d], 0);
     rank = top.findIndex((i) => sims[i] <= sim) + 1; // 순위는 사전 단어로만 매기므로 이 점수가 들어갈 자리를 찾는다
   }
-  return { known: true, ai: !!near, word, correct: false, similarity: Math.round(sim * 10000) / 100, rank: rank || null };
+  return { known: true, ai: !!near, word, correct: false, similarity: scoreOf(sim, sims[top[0]]), rank: rank || null };
 }
 
 function setHint(id, text, kind = '') {
@@ -636,7 +641,7 @@ $('setup').onsubmit = async (e) => {
 };
 
 function resumeStreamerGame() {
-  const saved = load('streamerGame');
+  const saved = load(STREAMER_GAME);
   if (!saved?.secret) return openSetup();
   startGame(saved);
   loadLexicon().catch(showError);

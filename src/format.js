@@ -5,6 +5,10 @@ export const TOP = 1000;
 export const VECTORS_PER_FILE = 128;
 export const TOPS_PER_FILE = 64;
 
+// 화면에 보이는 점수: 정답에 가장 가까운 사전 단어(1위)를 99점으로 맞춘다. 무관한 말은 0점 근처, 동떨어진 말은 마이너스다.
+// 100점은 정답뿐이다. (public/index.html에도 같은 계산이 있다)
+export const scoreOf = (similarity, best) => Math.round(Math.min(99, (similarity / best) * 99) * 100) / 100;
+
 // 사전에 없는 단어는 이름으로 파일을 정해 나눠 담는다 (public/index.html에도 같은 계산이 있다).
 // 파일 구조: 단어 목록 JSON의 바이트 수(uint32) + 단어 목록 JSON + 단어별 벡터(int8)
 export const EXTRA_FILES = 1024;

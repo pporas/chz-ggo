@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { createGunzip, gunzipSync } from 'node:zlib';
-import { toInt8 } from './extra-words.js';
+import { pickExtras, toInt8 } from './extra-words.js';
 
 const FREQUENT = 'https://en.wiktionary.org/w/index.php?title=Wiktionary:Frequency_lists/Korean_5800&action=raw';
 const TITLES = 'https://dumps.wikimedia.org/kowiktionary/latest/kowiktionary-latest-all-titles-in-ns0.gz';
@@ -64,6 +64,8 @@ for (let i = answers.length - 1; i > 0; i--) {
 mkdirSync(OUT, { recursive: true });
 writeFileSync(new URL('vectors.bin', OUT), Buffer.concat(vectors.map((v) => Buffer.from(v.buffer))));
 writeFileSync(new URL('words.json', OUT), JSON.stringify({ words, answers }));
-writeFileSync(new URL('extra.bin', OUT), Buffer.concat([...extras.values()].map((v) => Buffer.from(v.buffer))));
-writeFileSync(new URL('extra.json', OUT), JSON.stringify([...extras.keys()]));
+const names = [...extras.keys()];
+const picked = pickExtras(names, known).map((i) => names[i]);
+writeFileSync(new URL('extra.bin', OUT), Buffer.concat(picked.map((w) => Buffer.from(extras.get(w).buffer))));
+writeFileSync(new URL('extra.json', OUT), JSON.stringify(picked));
 console.log(`완료: 단어 ${words.length}개, 정답 후보 ${answers.length}개`);

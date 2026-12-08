@@ -1,7 +1,7 @@
 // 게임: 번호만 알면 정답이 정해지므로 서버는 진행 상태를 저장하지 않는다.
 import { createHmac } from 'node:crypto';
 import { UserError } from './error.js';
-import { DIM, extraFile, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from './format.js';
+import { DIM, extraFile, SCALE, scoreOf, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from './format.js';
 import data from '../public/data/words.json' with { type: 'json' };
 
 const { words, answers } = data;
@@ -53,9 +53,9 @@ function answerSlot(no, secret) {
 
 export const answerOf = (no, secret) => words[answers[answerSlot(no, secret)]];
 
-// id는 같은 번호의 정답이 그대로인지 확인하는 값이다 (키가 바뀌면 달라진다)
+// id는 저장된 게임을 이어서 해도 되는지 확인하는 값이다 (키가 바뀌면 달라진다. 점수 계산을 바꿀 때는 v2를 올린다)
 export function gameInfo(no, secret) {
-  const id = createHmac('sha256', secret).update(`chz-ggo game:${no}:${answerOf(no, secret)}`).digest('hex').slice(0, 16);
+  const id = createHmac('sha256', secret).update(`chz-ggo game v2:${no}:${answerOf(no, secret)}`).digest('hex').slice(0, 16);
   return { no, id };
 }
 
@@ -63,7 +63,7 @@ export const newGame = (secret) => gameInfo(1 + Math.floor(Math.random() * answe
 
 export const hasWord = (word) => indexOf.has(word);
 
-// 원조 꼬맨틀처럼 사전에 없는 단어도 FastText에 있으면 그 벡터로 계산한다. 없으면 null.
+// 사전에 없는 단어의 벡터. 없으면 null.
 // 파일이 많아 메모리에 쌓아 두지 않는다.
 async function extraVector(assets, word) {
   const res = await assets.fetch(new Request(`https://assets.local/data/${extraFile(word)}`));
@@ -94,6 +94,7 @@ export async function guess(no, word, secret, assets) {
   const sim = similarity(a, b);
   const tops = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
   const top = tops.subarray((slot % TOPS_PER_FILE) * TOP, (slot % TOPS_PER_FILE + 1) * TOP);
+  const best = similarity(a, await vectorOf(assets, top[0]));
   let rank = top.indexOf(id) + 1;
   if (id === undefined) {
     // 순위는 사전 단어로만 매기므로, 이 점수가 들어갈 자리를 이분 탐색으로 찾는다
@@ -105,5 +106,5 @@ export async function guess(no, word, secret, assets) {
     }
     rank = low < TOP ? low + 1 : 0;
   }
-  return { known: true, word, correct: false, similarity: Math.round(sim * 10000) / 100, rank: rank || null };
+  return { known: true, word, correct: false, similarity: scoreOf(sim, best), rank: rank || null };
 }

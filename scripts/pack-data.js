@@ -6,11 +6,10 @@
 // Cloudflare Workers는 요청당 CPU 시간이 짧아서 순위를 여기서 미리 계산해 둔다.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DIM, extraFile, SCALE, TOP, TOPS_PER_FILE, VECTORS_PER_FILE } from '../src/format.js';
-import { pickExtras } from './extra-words.js';
 
 const root = new URL('../', import.meta.url);
 const { words, answers } = JSON.parse(readFileSync(new URL('data/words.json', root), 'utf8'));
-const vectors = new Float32Array(new Uint8Array(readFileSync(new URL('data/vectors.bin', root))).buffer);
+const vectors = new Float32Array(new Uint8Array(readFileSync(new URL('data/mixed.bin', root))).buffer);
 if (words.length > 65535) throw new Error('단어가 너무 많아 uint16 번호로 저장할 수 없어요.');
 
 const out = new URL('public/data/', root);
@@ -27,8 +26,8 @@ function writeChunks(dir, array, chunk) {
 writeChunks('v', Int16Array.from(vectors, (x) => Math.round(x * SCALE)), VECTORS_PER_FILE * DIM);
 
 const extras = JSON.parse(readFileSync(new URL('data/extra.json', root), 'utf8'));
-const extraVectors = readFileSync(new URL('data/extra.bin', root));
-const byFile = Map.groupBy(pickExtras(extras, new Set(words)), (i) => extraFile(extras[i]));
+const extraVectors = readFileSync(new URL('data/extra-mixed.bin', root));
+const byFile = Map.groupBy(extras.keys(), (i) => extraFile(extras[i]));
 for (const [path, ids] of byFile) {
   const names = Buffer.from(JSON.stringify(ids.map((i) => extras[i])));
   const size = Buffer.alloc(4);
