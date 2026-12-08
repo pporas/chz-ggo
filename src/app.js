@@ -90,6 +90,7 @@ const routes = {
   // 스트리머 모드에서 사전에도 추가 단어 데이터에도 없는 단어를 AI로 풀이한다. 점수는 브라우저가 계산한다.
   '/api/analyze': async ({ word, ai, aiUsage }) => ({ near: await analyze(ai, word, aiUsage) }),
   '/api/ai-left': async ({ aiUsage }) => ({ left: await aiLeft(aiUsage) }),
+  '/api/hint': ({ no, secret }) => ({ length: answerOf(no, secret).length }),
   '/api/answer': ({ no, secret }) => ({ answer: answerOf(no, secret) }),
   '/api/chat': ({ user }) => chatInfo(user.channelId),
 };
