@@ -88,11 +88,14 @@ export async function guess(no, word, secret, assets) {
   const answer = answers[slot];
   const id = indexOf.get(word);
   if (id === answer) return { known: true, word, correct: true, similarity: 100, rank: null };
-  const b = id !== undefined ? await vectorOf(assets, id) : /^[가-힣]{1,20}$/.test(word) ? await extraVector(assets, word) : null;
+  if (id === undefined && !/^[가-힣]{1,20}$/.test(word)) return { known: false };
+  const [a, b, tops] = await Promise.all([
+    vectorOf(assets, answer),
+    id !== undefined ? vectorOf(assets, id) : extraVector(assets, word),
+    load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array),
+  ]);
   if (!b) return { known: false };
-  const a = await vectorOf(assets, answer);
   const sim = similarity(a, b);
-  const tops = await load(assets, `t/${Math.floor(slot / TOPS_PER_FILE)}.bin`, Uint16Array);
   const top = tops.subarray((slot % TOPS_PER_FILE) * TOP, (slot % TOPS_PER_FILE + 1) * TOP);
   const best = similarity(a, await vectorOf(assets, top[0]));
   let rank = top.indexOf(id) + 1;

@@ -109,7 +109,11 @@ export async function handle(request, env) {
       return res;
     }
     if (path === '/' && !currentUser(config, request)) return redirect('/login');
-    if (!path.startsWith('/api/')) return await env.ASSETS.fetch(request);
+    if (!path.startsWith('/api/')) {
+      const res = await env.ASSETS.fetch(request);
+      // 배포 직후 잠깐 없는 파일의 404를 브라우저가 public/_headers대로 오래 보관하지 않게 한다
+      return res.status < 400 ? res : new Response(res.body, { status: res.status, headers: { 'Cache-Control': 'no-store' } });
+    }
 
     if (!Object.hasOwn(routes, path)) throw new UserError('없는 주소예요.', 404);
     const user = currentUser(config, request);
